@@ -18,7 +18,7 @@ export function chooseQwenBackend(platform, env = process.env) {
     if (!['cpu', 'vulkan', 'cuda', 'metal'].includes(requested)) throw new Error('OPENCHATCUT_QWEN3_TTS_BACKEND must be cpu, vulkan, cuda, or metal');
     if (requested === 'metal' && platform !== 'darwin') throw new Error('Metal backend requires macOS');
     if (requested === 'cuda' && platform === 'darwin') throw new Error('CUDA backend is not supported on macOS');
-    if (requested === 'vulkan' && !env.VULKAN_SDK) throw new Error('Vulkan backend requires the Vulkan SDK (set VULKAN_SDK after installing it)');
+    if (requested === 'vulkan' && !env.VULKAN_SDK && !env.OPENCHATCUT_QWEN3_TTS_SERVER) throw new Error('Building the Vulkan backend from source requires the Vulkan SDK (set VULKAN_SDK after installing it)');
     return requested;
   }
   if (platform === 'darwin') return 'metal';

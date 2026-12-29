@@ -43,7 +43,12 @@ async function findRuntime(): Promise<{ path: string; backend: string; directory
   let entries: string[] = [];
   try { entries = await readdir(root); } catch { entries = []; }
   const prefix = `${process.platform}-${process.arch}-`;
-  for (const backend of ['vulkan', 'metal', 'cuda', 'cpu']) {
+  const configuredBackend = getKey('QWEN3_TTS_BACKEND').trim().toLowerCase();
+  const preference = ['vulkan', 'metal', 'cuda', 'cpu'];
+  const order = preference.includes(configuredBackend)
+    ? [configuredBackend, ...preference.filter((backend) => backend !== configuredBackend)]
+    : preference;
+  for (const backend of order) {
     const dir = join(root, prefix + backend);
     if (!entries.includes(prefix + backend)) continue;
     const path = join(dir, process.platform === 'win32' ? 'tts-server.exe' : 'tts-server');
@@ -165,7 +170,6 @@ export class Qwen3RuntimeManager {
     const installEnv = { ...process.env };
     const configuredBackend = getKey('QWEN3_TTS_BACKEND').trim().toLowerCase();
     if (configuredBackend && configuredBackend !== 'auto') installEnv.OPENCHATCUT_QWEN3_TTS_BACKEND = configuredBackend;
-    else delete installEnv.OPENCHATCUT_QWEN3_TTS_BACKEND;
     const child = spawn(process.execPath, [script], { cwd: process.cwd(), env: installEnv, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     this.installChild = child;
     const push = (chunk: Buffer): void => {
