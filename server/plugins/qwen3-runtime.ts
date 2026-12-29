@@ -133,11 +133,17 @@ export class Qwen3RuntimeManager {
     if (!runtime) throw new Error('Qwen3-TTS runtime is not installed. Use “Build local runtime” in Settings or run npm run setup:qwen3-tts.');
     const paths = qwen3ModelPaths(runtimeProfile().rootDir);
     this.serverError = ''; this.stderrTail = ''; this.serverState = 'starting';
-    const child = spawn(runtime.path, [
+    const device = runtime.backend === 'vulkan' ? 'Vulkan0'
+      : runtime.backend === 'cuda' ? 'CUDA0'
+      : runtime.backend === 'metal' ? 'MTL0'
+      : null;
+    const args = [
       '--model', paths.talker, '--codec', paths.codec, '--alias', 'qwen3-tts-base',
       '--host', url.hostname.replace(/^\[|\]$/g, ''), '--port', String(Number(url.port || 8080)),
       '--lang', getKey('QWEN3_TTS_LANGUAGE') || 'Russian',
-    ], { cwd: runtime.directory, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+      ...(device ? ['--device', device] : []),
+    ];
+    const child = spawn(runtime.path, args, { cwd: runtime.directory, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
     this.child = child;
     child.stderr?.on('data', (chunk: Buffer) => { this.stderrTail = (this.stderrTail + chunk.toString('utf8')).slice(-8_000); });
     child.once('error', (error) => {

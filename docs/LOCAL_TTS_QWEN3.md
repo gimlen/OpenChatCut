@@ -4,7 +4,7 @@ OpenChatCut keeps its existing `submit_voice` → `MediaAsset` flow. Local Qwen3
 
 ## Runtime contract
 
-The adapter targets a qwentts.cpp-compatible HTTP server that is started separately. The server must use a base Qwen3-TTS model with the cloned-voice registry enabled; the upstream runtime rejects reference registration for model types other than `base`.
+The adapter targets a qwentts.cpp-compatible HTTP server. For local loopback endpoints, OpenChatCut manages the server process and starts it when required; an already-running compatible service is treated as externally managed. The server must use a base Qwen3-TTS model with the cloned-voice registry enabled; the upstream runtime rejects reference registration for model types other than `base`.
 
 - `POST /v1/audio/voices` registers the configured reference WAV. The body contains `name`, base64 `wav_b64`, and optional `ref_text`.
 - `POST /v1/audio/speech` synthesizes the requested text. The body contains `input`, `voice`, `language`, `response_format: "wav"`, and optional `seed` / `temperature`. Voice registration is checked against `GET /v1/audio/voices`; content-addressed internal voice names avoid overwriting a different reference, repeated calls reuse an existing registration, and a restarted TTS server is repopulated on demand.
@@ -13,7 +13,7 @@ The qwentts.cpp runtime is built from the pinned source submodule with `npm run 
 
 ## Settings
 
-Open Settings → 配音 / TTS → 本地 Qwen3-TTS and configure:
+Open Settings → Озвучка / TTS → Локальный Qwen3-TTS and configure:
 
 | Setting | Default / requirement |
 |---|---|
@@ -52,4 +52,4 @@ Run `npm run verify:speech-providers`. The dedicated local adapter verification 
 
 ## Independent installation
 
-OpenChatCut owns the runtime build, model files, and voice reference. No file path from PolyMod or another project is required. Model files are user data in the OpenChatCut profile, and the qwentts.cpp binary is staged as an application resource outside ASAR. A new computer needs the runtime built or packaged and the model pair imported once.
+OpenChatCut owns the runtime build, model files, and voice reference. No file path from another project is required. Model files are user data in the OpenChatCut profile, and the qwentts.cpp binary is staged as an application resource outside ASAR. A new computer needs the runtime built or packaged and the model pair imported once.
