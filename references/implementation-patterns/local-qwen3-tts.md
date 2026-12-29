@@ -1,6 +1,6 @@
 # Research Brief: Local Qwen3-TTS in OpenChatCut
 
-- Status: Reviewed for initial adapter implementation; runtime verification remains pending.
+- Status: Adapter and managed runtime implementation committed; owner-machine verification remains pending.
 - Last verified: 2026-12-29.
 - Research owner: OpenChatCut implementation session.
 - Related feature: `docs/LOCAL_TTS_QWEN3.md`.
@@ -74,7 +74,14 @@ The appropriate seam is the existing provider route: add one provider-specific s
 
 **Adopt** the existing OpenChatCut provider/media path and **adapt** the qwentts.cpp HTTP contract behind a local Qwen3-TTS provider.
 
-Do not copy source code from PolyMod or AutoActor. Do not create a second project database, asset model, renderer, or timeline system. Keep local server startup/model installation outside this first adapter; OpenChatCut only calls the configured local endpoint.
+Do not copy source code from PolyMod or AutoActor. Do not create a second project database, asset model, renderer, or timeline system. OpenChatCut owns the managed server lifecycle and imports both GGUF models into its own data profile. qwentts.cpp source is pinned by an MIT-licensed submodule; compiled runtime binaries are staged outside ASAR and user model weights are excluded from Git and installers.
+
+## Runtime and data ownership
+
+- qwentts.cpp source commit `f7e9ad57e01b2fb6a3f55785d683e09a19cc0153` is MIT licensed; initialize the nested `ggml` submodule recursively.
+- The build script provisions `tts-server` for the current OS/architecture. Vulkan requires a Vulkan SDK, CUDA requires the CUDA toolkit, macOS selects Metal, and CPU remains the portable fallback.
+- Talker and tokenizer GGUF files live in the active OpenChatCut data profile, not in Git or the packaged application. Imports are bounded, SHA-256 recorded, and re-verified after restart.
+- The runtime manager owns only the process it launches. A healthy local service already listening on the configured endpoint is external and will not be stopped by the application.
 
 ## Reusable findings
 

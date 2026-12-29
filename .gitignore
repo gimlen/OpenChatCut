@@ -110,3 +110,6 @@ public/whisper-cli/
 
 # Agent tooling local state (Command Code taste captures)
 .commandcode/
+
+# Locally built qwentts.cpp runtime binaries; staged for desktop packaging, never committed.
+/desktop-resources/qwen3-tts/

@@ -99,8 +99,8 @@ export const localAsrPage: SettingsVendorPage = {
 
 export const VOICE_SETTINGS_GROUP: SettingsGroup = {
   key: 'voice',
-  title: '配音 / TTS',
-  hint: 'submit_voice · 文字转配音，任一厂商即可。',
+  title: 'Озвучка / TTS',
+  hint: 'submit_voice · преобразование текста в речь через локальные или облачные службы.',
   route: routeSelect('PREFERRED_VOICE_VENDOR', [
     { value: 'elevenlabs', label: 'ElevenLabs' },
     { value: 'doubao', label: '豆包' },
@@ -193,7 +193,7 @@ export const VOICE_SETTINGS_GROUP: SettingsGroup = {
       ],
     },
     {
-      key: 'voice/qwen3-local', vendor: 'qwen', title: '本地 Qwen3-TTS',
+      key: 'voice/qwen3-local', vendor: 'qwen', title: 'Локальный Qwen3-TTS',
       note: 'Локальный сервер qwentts.cpp; облачный API не требуется. Импортируйте WAV-референс в блоке ниже. Файлы останутся в данных OpenChatCut и не попадут в R2.',
       fields: [
         text('QWEN3_TTS_BASE_URL', 'Адрес локального сервера', 'http://127.0.0.1:8080'),
