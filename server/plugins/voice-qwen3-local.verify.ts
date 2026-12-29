@@ -129,7 +129,7 @@ try {
   assert.equal(input.language, 'Russian');
   assert.throws(() => validateVoiceRequest({
     provider: 'qwen3-local', text: 'test', speed: 1.2,
-  }, { qwen3VoiceId: options.voiceId }), /does not accept|only accepts/);
+  }, { qwen3VoiceId: options.voiceId }), /does not accept|only accepts|accepts only/);
   assert.throws(() => validateVoiceRequest({
     provider: 'qwen3-local', text: 'test', temperature: 3,
   }, { qwen3VoiceId: options.voiceId }), /temperature must be between/);
