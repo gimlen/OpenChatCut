@@ -224,6 +224,18 @@ const speechifyVoice = buildSubmitVoiceArgs({
 assert.equal(speechifyVoice.modelId, 'simba-english');
 assert.equal(speechifyVoice.volume, undefined, 'Speechify must not receive MiniMax controls');
 
+const qwen3LocalVoice = buildSubmitVoiceArgs({
+  provider: 'qwen3-local', text: 'Привет из локальной модели', voiceId: '',
+  language: 'Russian', temperature: 0.8, seed: 42, speed: 1.2,
+});
+assert.equal(qwen3LocalVoice.provider, 'qwen3-local');
+assert.equal(qwen3LocalVoice.voiceId, '', 'the server-side saved voice may fill an omitted local voice ID');
+assert.equal(qwen3LocalVoice.language, 'Russian');
+assert.equal(qwen3LocalVoice.temperature, 0.8);
+assert.equal(qwen3LocalVoice.seed, 42);
+assert.equal(qwen3LocalVoice.speed, undefined, 'local Qwen must not receive cloud-provider speed controls');
+
+
 const genericVoiceInput = {
   text: 'Configured provider voice',
   voiceId: 'confirmed-provider-voice-id',
