@@ -36,7 +36,7 @@ function runtimeRoot(): string {
   if (process.versions.electron && typeof resourcesPath === 'string') return join(resourcesPath, 'qwen3-tts');
   return join(process.cwd(), 'desktop-resources', 'qwen3-tts');
 }
-async function findRuntime(): Promise<{ path: string; backend: string; directory: string } | null> {
+async function findRuntime(): Promise<{ path: string; backend: string; directory: string; managed: boolean; source: string } | null> {
   // Prefer the runtime copied into OpenChatCut's own resource directory.
   // OPENCHATCUT_QWEN3_TTS_SERVER is a migration/override fallback only.
   const root = runtimeRoot();
@@ -47,12 +47,12 @@ async function findRuntime(): Promise<{ path: string; backend: string; directory
     const dir = join(root, prefix + backend);
     if (!entries.includes(prefix + backend)) continue;
     const path = join(dir, process.platform === 'win32' ? 'tts-server.exe' : 'tts-server');
-    if (await isFile(path)) return { path, backend, directory: dir };
+    if (await isFile(path)) return { path, backend, directory: dir, managed: true, source: 'openchatcut-resources' };
   }
   const override = process.env.OPENCHATCUT_QWEN3_TTS_SERVER?.trim();
   if (override) {
     const path = resolve(override);
-    if (await isFile(path)) return { path, backend: 'override', directory: dirname(path) };
+    if (await isFile(path)) return { path, backend: 'override', directory: dirname(path), managed: false, source: 'external-path' };
   }
   return null;
 }
@@ -91,7 +91,7 @@ export class Qwen3RuntimeManager {
     endpoint: string;
     serverState: ServerState;
     serverError?: string;
-    runtime: { installed: boolean; backend?: string; platform: string };
+    runtime: { installed: boolean; available: boolean; backend?: string; source?: string; platform: string };
     models: Awaited<ReturnType<typeof inspectQwen3ModelFiles>>;
     install: InstallTask;
   }> {
@@ -105,7 +105,7 @@ export class Qwen3RuntimeManager {
     return {
       endpoint: this.baseUrl, serverState: this.serverState,
       ...(this.serverError ? { serverError: this.serverError } : {}),
-      runtime: { installed: Boolean(runtime), ...(runtime ? { backend: runtime.backend } : {}), platform: `${process.platform}-${process.arch}` },
+      runtime: { installed: Boolean(runtime?.managed), available: Boolean(runtime), ...(runtime ? { backend: runtime.backend, source: runtime.source } : {}), platform: `${process.platform}-${process.arch}` },
       models, install: { ...this.installTask, output: [...this.installTask.output] },
     };
   }

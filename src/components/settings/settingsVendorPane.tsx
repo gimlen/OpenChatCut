@@ -524,7 +524,7 @@ interface Qwen3RuntimeStatus {
   endpoint: string;
   serverState: 'stopped' | 'starting' | 'managed' | 'external' | 'error';
   serverError?: string;
-  runtime: { installed: boolean; backend?: string; platform: string };
+  runtime: { installed: boolean; available: boolean; backend?: string; source?: string; platform: string };
   models: { talker: Qwen3ModelInfo; codec: Qwen3ModelInfo };
   install: { status: 'idle' | 'running' | 'done' | 'error'; output: string[]; error?: string };
 }
@@ -578,7 +578,7 @@ function Qwen3RuntimePane({ ctx }: { ctx: FieldCtx }) {
       <span style={{ ...fieldHint, color: status?.runtime.installed ? ON : theme.textDim }}>
         {status?.runtime.installed
           ? t('Движок установлен · {backend} · {platform}', { backend: status.runtime.backend ?? 'auto', platform: status.runtime.platform })
-          : t('Движок ещё не собран для {platform}', { platform: status?.runtime.platform ?? '' })}
+          : status?.runtime.available ? t('Найден внешний runtime; его можно скопировать в OpenChatCut') : t('Движок ещё не собран для {platform}', { platform: status?.runtime.platform ?? '' })}
       </span>
       <span style={{ ...fieldHint, color: status?.serverState === 'managed' || status?.serverState === 'external' ? ON : theme.textDim }}>
         {t('Состояние сервера: {state}', { state: serverLabel })}
@@ -588,9 +588,9 @@ function Qwen3RuntimePane({ ctx }: { ctx: FieldCtx }) {
         {!status?.runtime.installed && <button type="button" style={browseBtn}
           disabled={busy !== null || status?.install.status === 'running'}
           onClick={() => { void action('install'); }}>
-          {busy === 'install' || status?.install.status === 'running' ? t('Сборка…') : t('Собрать локальный движок')}
+          {busy === 'install' || status?.install.status === 'running' ? t('Сборка…') : status?.runtime.available ? t('Скопировать runtime в OpenChatCut') : t('Собрать локальный движок')}
         </button>}
-        {status?.runtime.installed && status?.serverState !== 'managed' && status?.serverState !== 'external'
+        {status?.runtime.available && status?.serverState !== 'managed' && status?.serverState !== 'external'
           ? <button type="button" style={browseBtn} disabled={busy !== null || !modelsReady}
               onClick={() => { void action('start'); }}>{busy === 'start' ? t('Запуск…') : t('Запустить')}</button>
           : null}
