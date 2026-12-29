@@ -19,7 +19,7 @@ Open Settings → 配音 / TTS → 本地 Qwen3-TTS and configure:
 |---|---|
 | Local service URL | `http://127.0.0.1:8080` |
 | API key | Optional; sent as a Bearer token only when configured |
-| Voice name | `low_bass_russ` |
+| Voice name | `local_voice` on a fresh install |
 | Reference WAV | Import a WAV through OpenChatCut Settings; it is copied to the active OpenChatCut data profile |
 | Language | `Russian` |
 | Timeout | 300 seconds; accepted range 1–3600 |

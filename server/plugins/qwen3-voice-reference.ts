@@ -28,6 +28,13 @@ export function qwen3VoiceReferencePaths(rootDir: string): Qwen3VoiceReferencePa
   };
 }
 
+export function validateQwen3ReferenceAudio(bytes: Buffer): number {
+  if (!bytes.length || bytes.length > MAX_REFERENCE_WAV_BYTES) {
+    throw new Error('Reference WAV must be non-empty and no larger than 50 MiB');
+  }
+  return qwen3WavSampleRate(bytes, 'Qwen3-TTS reference audio');
+}
+
 export function validateQwen3ReferenceTranscript(bytes: Buffer): string {
   if (!bytes.length) throw new Error('Transcript file is empty');
   if (bytes.length > MAX_REFERENCE_TEXT_BYTES) {
@@ -148,7 +155,10 @@ export function qwen3VoiceReferencePlugin(): Plugin {
           const bytes = await readBoundedRequest(req, limit);
           if (!bytes.length) throw new Error('Uploaded reference file is empty');
           if (kind === 'audio') {
-            qwen3WavSampleRate(bytes, 'Qwen3-TTS reference audio');
+            validateQwen3ReferenceAudio(bytes);
+            await unlink(paths.transcript).catch((error: NodeJS.ErrnoException) => {
+              if (error.code !== 'ENOENT') throw error;
+            });
             await writeAtomic(target, bytes);
             await setKeys({ QWEN3_TTS_REFERENCE_AUDIO: MANAGED_REFERENCE_VALUE });
           } else {
