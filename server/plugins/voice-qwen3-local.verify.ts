@@ -35,6 +35,28 @@ function pcmWav(sampleRate: number, extraChunk = false): Buffer {
   return wav;
 }
 
+function float32StereoWav(sampleRate: number): Buffer {
+  const samples = [0.0, 0.25, -0.25, 0.5, 0.125, -0.125, 0.75, -0.75];
+  const data = Buffer.alloc(samples.length * 4);
+  samples.forEach((sample, index) => data.writeFloatLE(sample, index * 4));
+  const wav = Buffer.alloc(44 + data.length);
+  wav.write('RIFF', 0, 'ascii');
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVE', 8, 'ascii');
+  wav.write('fmt ', 12, 'ascii');
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(3, 20); // WAVE_FORMAT_IEEE_FLOAT
+  wav.writeUInt16LE(2, 22); // stereo
+  wav.writeUInt32LE(sampleRate, 24);
+  wav.writeUInt32LE(sampleRate * 2 * 4, 28);
+  wav.writeUInt16LE(2 * 4, 32);
+  wav.writeUInt16LE(32, 34);
+  wav.write('data', 36, 'ascii');
+  wav.writeUInt32LE(data.length, 40);
+  data.copy(wav, 44);
+  return wav;
+}
+
 const root = await mkdtemp(join(tmpdir(), 'openchatcut-qwen3-'));
 const referencePath = join(root, 'reference.wav');
 const transcriptPath = join(root, 'reference.txt');
@@ -113,7 +135,19 @@ try {
   await assert.rejects(() => qwen3LocalVoice(options, input), /reference transcript exists but is empty/);
   assert.equal(requests.length, beforeEmptyTranscript, 'invalid reference must be rejected before network calls');
 
+  // qwentts.cpp accepts IEEE float32 stereo references and resamples/downmixes
+  // them server-side. This mirrors the user's 48 kHz float32 reference WAV.
   await writeFile(transcriptPath, 'valid');
+  const floatReference = float32StereoWav(48_000);
+  await writeFile(referencePath, floatReference);
+  const beforeFloatReference = requests.length;
+  await qwen3LocalVoice(options, input);
+  assert.deepEqual(
+    requests.slice(beforeFloatReference).map((request) => request.method),
+    ['GET', 'POST', 'POST'],
+  );
+  assert.equal(requests[beforeFloatReference + 1].body.wav_b64, floatReference.toString('base64'));
+
   globalThis.fetch = (async (url, init) => {
     const urlString = String(url);
     const method = String(init?.method ?? 'GET').toUpperCase();
