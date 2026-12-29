@@ -138,7 +138,7 @@ try {
   }), /does not support temperature/);
   assert.throws(() => validateVoiceRequest({
     provider: 'doubao', text: 'test', voiceId: 'voice', language: 'Russian',
-  }), /only accepts/);
+  }), /(?:only accepts|accepts only)/);
   await assert.rejects(() => qwen3LocalVoice({ ...options, referenceAudioPath: '' }, input), /Configure QWEN3_TTS_REFERENCE_AUDIO/);
 } finally {
   globalThis.fetch = originalFetch;
