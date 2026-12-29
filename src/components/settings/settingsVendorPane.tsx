@@ -464,7 +464,8 @@ function Qwen3ModelsPane({ ctx }: { ctx: FieldCtx }) {
     setBusy(kind);
     setError(null);
     try {
-      if (!/\.gguf$/i.test(file.name)) throw new Error(t('Выберите файл GGUF'));
+      const expectedName = kind === 'talker' ? 'qwen-talker-1.7b-base-Q4_K_M.gguf' : 'qwen-tokenizer-12hz-Q4_K_M.gguf';
+      if (file.name.toLowerCase() !== expectedName.toLowerCase()) throw new Error(t('Выберите файл {name}', { name: expectedName }));
       const limit = kind === 'talker' ? 3_000_000_000 : 1_000_000_000;
       if (!file.size || file.size > limit) throw new Error(t('Размер файла превышает допустимый предел'));
       const response = await fetch('/api/qwen3-models/' + kind, {
@@ -511,7 +512,7 @@ function Qwen3ModelsPane({ ctx }: { ctx: FieldCtx }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '9px 0', borderTop: '1px solid ' + theme.border, borderBottom: '1px solid ' + theme.border }}>
       <b style={{ fontSize: 11.5 }}>{t('Модели Qwen3-TTS')}</b>
-      <span style={fieldHint}>{t('Обе модели копируются в каталог данных OpenChatCut. Они не зависят от других проектов и не входят в установщик.')}</span>
+      <span style={fieldHint}>{t('Обе модели копируются в каталог данных OpenChatCut. Они не зависят от других проектов и не входят в установщик. Лицензия весов Qwen3-TTS — Apache 2.0.')}</span>
       {row('talker', status?.talker)}
       {row('codec', status?.codec)}
       {error && <span style={{ ...fieldHint, color: WARN }}>{error}</span>}
@@ -582,6 +583,7 @@ function Qwen3RuntimePane({ ctx }: { ctx: FieldCtx }) {
       <span style={{ ...fieldHint, color: status?.serverState === 'managed' || status?.serverState === 'external' ? ON : theme.textDim }}>
         {t('Состояние сервера: {state}', { state: serverLabel })}
       </span>
+      <span style={fieldHint}>{t('Для Vulkan выберите backend Vulkan и установите Vulkan SDK. Сборка без SDK использует CPU.')}</span>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {!status?.runtime.installed && <button type="button" style={browseBtn}
           disabled={busy !== null || status?.install.status === 'running'}

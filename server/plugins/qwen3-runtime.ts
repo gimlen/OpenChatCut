@@ -56,6 +56,12 @@ async function findRuntime(): Promise<{ path: string; backend: string; directory
 }
 export class Qwen3RuntimeManager {
   private child: ChildProcess | null = null;
+  private readonly exitHandler = (): void => {
+    if (this.child && this.child.exitCode === null) this.child.kill();
+  };
+  constructor() {
+    process.once('exit', this.exitHandler);
+  }
   private startPromise: Promise<void> | null = null;
   private serverState: ServerState = 'stopped';
   private serverError = '';
@@ -70,8 +76,8 @@ export class Qwen3RuntimeManager {
   private parseBaseUrl(): URL {
     let url: URL;
     try { url = new URL(this.baseUrl); } catch { throw new Error('QWEN3_TTS_BASE_URL must be an absolute HTTP URL'); }
-    if (url.protocol !== 'http:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
-      throw new Error('Managed Qwen3-TTS requires an HTTP loopback root URL without credentials, path, query, or fragment');
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
+      throw new Error('QWEN3_TTS_BASE_URL must use HTTP(S) without credentials, path, query, or fragment');
     }
     return url;
   }
@@ -154,7 +160,11 @@ export class Qwen3RuntimeManager {
     const script = join(process.cwd(), 'scripts', 'sync-qwen3-tts.mjs');
     if (!existsSync(script)) throw new Error('scripts/sync-qwen3-tts.mjs is not available in this checkout');
     this.installTask = { status: 'running', output: [], startedAt: new Date().toISOString() };
-    const child = spawn(process.execPath, [script], { cwd: process.cwd(), env: process.env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const installEnv = { ...process.env };
+    const configuredBackend = getKey('QWEN3_TTS_BACKEND').trim().toLowerCase();
+    if (configuredBackend && configuredBackend !== 'auto') installEnv.OPENCHATCUT_QWEN3_TTS_BACKEND = configuredBackend;
+    else delete installEnv.OPENCHATCUT_QWEN3_TTS_BACKEND;
+    const child = spawn(process.execPath, [script], { cwd: process.cwd(), env: installEnv, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     this.installChild = child;
     const push = (chunk: Buffer): void => {
       this.installTask.output = [...this.installTask.output, ...chunk.toString('utf8').split(/\r?\n/).filter(Boolean)].slice(-30);
@@ -188,7 +198,7 @@ export class Qwen3RuntimeManager {
   }
   async dispose(): Promise<void> {
     if (this.disposed) return;
-    this.disposed = true; this.installChild?.kill('SIGTERM'); await this.stop();
+    this.disposed = true; process.removeListener('exit', this.exitHandler); this.installChild?.kill('SIGTERM'); await this.stop();
   }
 }
 export function qwen3RuntimePlugin(manager: Qwen3RuntimeManager): Plugin {

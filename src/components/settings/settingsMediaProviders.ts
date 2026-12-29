@@ -201,6 +201,7 @@ export const VOICE_SETTINGS_GROUP: SettingsGroup = {
         text('QWEN3_TTS_VOICE_ID', 'Имя голоса на сервере', 'local_voice'),
         text('QWEN3_TTS_LANGUAGE', 'Язык синтеза', 'Russian'),
         text('QWEN3_TTS_TIMEOUT_SECONDS', 'Тайм-аут (секунды)', '300; максимум 3600'),
+        text('QWEN3_TTS_BACKEND', 'Вычислительный backend', 'auto / cpu / vulkan / cuda / metal', 'auto выбирает доступный SDK. Для Vulkan необходим установленный Vulkan SDK и переменная VULKAN_SDK.'),
       ],
     },
   ],

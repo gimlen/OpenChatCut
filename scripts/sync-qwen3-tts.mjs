@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -74,7 +74,9 @@ async function findServerBinary(directory) {
 async function copyRuntimeDirectory(binary, buildRoot, outputDir) {
   await rm(outputDir, { recursive: true, force: true });
   await mkdir(outputDir, { recursive: true });
-  await cp(binary, join(outputDir, basename(binary)));
+  const stagedBinary = join(outputDir, basename(binary));
+  await cp(binary, stagedBinary);
+  if (process.platform !== 'win32') await chmod(stagedBinary, 0o755);
   const extension = process.platform === 'win32' ? '.dll' : process.platform === 'darwin' ? '.dylib' : '.so';
   const files = await walkFiles(buildRoot);
   const copied = new Set([basename(binary)]);
