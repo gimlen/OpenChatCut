@@ -99,7 +99,6 @@ export function VendorPane({ page, hint, ctx }: {
         {page.key === 'storage/projects' && <StorageLocationStatus status={ctx.status} refresh={ctx.refreshStatus} />}
         {page.note && <div style={pageNote}>{t(page.note)}</div>}
         {page.noteAction && <SettingsNoteAction config={page.noteAction} onOpenPage={ctx.openPage} />}
-        {page.key === 'voice/qwen3-local' && <Qwen3ReferencePane ctx={ctx} />}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: page.note ? 9 : 0 }}>
           {page.fields.filter(f => !page.key.startsWith('jev/') || f.kind !== 'toggle')
             .map(f => <FieldRow key={f.name} field={f} ctx={ctx} />)}
@@ -151,6 +150,13 @@ function CodexVendorPane({ page, hint, ctx }: {
       <section style={fieldCardBox}>
         {page.note && <div style={pageNote}>{t(page.note)}</div>}
         {page.noteAction && <SettingsNoteAction config={page.noteAction} onOpenPage={ctx.openPage} />}
+        {page.key === 'voice/qwen3-local' && (
+          <>
+            <Qwen3RuntimePane ctx={ctx} />
+            <Qwen3ModelsPane ctx={ctx} />
+            <Qwen3ReferencePane ctx={ctx} />
+          </>
+        )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: page.note ? 9 : 0 }}>
           {page.fields.map((field) => <FieldRow key={field.name} field={field} ctx={ctx} />)}
         </div>
@@ -340,7 +346,7 @@ function Qwen3ReferencePane({ ctx }: { ctx: FieldCtx }) {
     setBusy(kind);
     setError(null);
     try {
-      const expectedExtension = kind === 'audio' ? /\\.wav$/i : /\\.txt$/i;
+      const expectedExtension = kind === 'audio' ? /\.wav$/i : /\.txt$/i;
       const limit = kind === 'audio' ? 50 * 1024 * 1024 : 50_000;
       if (!expectedExtension.test(file.name)) {
         throw new Error(kind === 'audio' ? t('Выберите файл WAV') : t('Выберите файл TXT'));
@@ -417,6 +423,182 @@ function Qwen3ReferencePane({ ctx }: { ctx: FieldCtx }) {
           disabled={busy !== null} style={clearBtn}>{t('Удалить')}</button>}
       </div>
       {error && <span style={{ ...fieldHint, color: WARN }}>{error}</span>}
+    </div>
+  );
+}
+
+
+interface Qwen3ModelInfo {
+  configured: boolean;
+  valid: boolean;
+  bytes: number;
+  filename: string;
+  sha256?: string;
+  error?: string;
+}
+interface Qwen3ModelsStatus { talker: Qwen3ModelInfo; codec: Qwen3ModelInfo; }
+
+function Qwen3ModelsPane({ ctx }: { ctx: FieldCtx }) {
+  const t = useT();
+  const [status, setStatus] = useState<Qwen3ModelsStatus | null>(null);
+  const [busy, setBusy] = useState<'talker' | 'codec' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = async (): Promise<void> => {
+    const response = await fetch('/api/qwen3-models');
+    const value = await response.json().catch(() => null) as Qwen3ModelsStatus | { error?: string } | null;
+    if (!response.ok || !value || !('talker' in value) || !('codec' in value)) {
+      throw new Error(value && 'error' in value && value.error ? value.error : t('Не удалось получить состояние моделей'));
+    }
+    setStatus(value);
+  };
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/qwen3-models').then(async (response) => {
+      const value = await response.json().catch(() => null) as Qwen3ModelsStatus | null;
+      if (!response.ok || !value || !('talker' in value) || !('codec' in value)) throw new Error(t('Не удалось получить состояние моделей'));
+      if (active) setStatus(value);
+    }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : String(reason)); });
+    return () => { active = false; };
+  }, [t]);
+  const upload = async (kind: 'talker' | 'codec', file: File): Promise<void> => {
+    setBusy(kind);
+    setError(null);
+    try {
+      if (!/\.gguf$/i.test(file.name)) throw new Error(t('Выберите файл GGUF'));
+      const limit = kind === 'talker' ? 3_000_000_000 : 1_000_000_000;
+      if (!file.size || file.size > limit) throw new Error(t('Размер файла превышает допустимый предел'));
+      const response = await fetch('/api/qwen3-models/' + kind, {
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
+      });
+      const value = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(value && typeof value.error === 'string' ? value.error : t('Не удалось импортировать модель'));
+      await refresh();
+      await ctx.refreshStatus();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+    finally { setBusy(null); }
+  };
+  const clear = async (kind: 'talker' | 'codec'): Promise<void> => {
+    setBusy(kind);
+    setError(null);
+    try {
+      const response = await fetch('/api/qwen3-models/' + kind, { method: 'DELETE' });
+      const value = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(value && typeof value.error === 'string' ? value.error : t('Не удалось удалить модель'));
+      await refresh();
+      await ctx.refreshStatus();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+    finally { setBusy(null); }
+  };
+  const row = (kind: 'talker' | 'codec', model: Qwen3ModelInfo | undefined) => (
+    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      <label style={browseBtn}>
+        {busy === kind ? t('Импорт…') : kind === 'talker' ? t('Выбрать Talker GGUF') : t('Выбрать Tokenizer GGUF')}
+        <input type="file" accept=".gguf,application/octet-stream" disabled={busy !== null}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) void upload(kind, file);
+          }} style={{ display: 'none' }} />
+      </label>
+      <span style={{ ...fieldHint, color: model?.valid ? ON : theme.textDim }}>
+        {model?.valid
+          ? t('Готово · {size} МиБ', { size: (model.bytes / 1024 / 1024).toFixed(1) })
+          : model?.configured ? model.error ?? t('Проверка модели не пройдена') : t('Не импортирован')}
+      </span>
+      {model?.configured && <button type="button" onClick={() => { void clear(kind); }} disabled={busy !== null} style={clearBtn}>{t('Удалить')}</button>}
+    </div>
+  );
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '9px 0', borderTop: '1px solid ' + theme.border, borderBottom: '1px solid ' + theme.border }}>
+      <b style={{ fontSize: 11.5 }}>{t('Модели Qwen3-TTS')}</b>
+      <span style={fieldHint}>{t('Обе модели копируются в каталог данных OpenChatCut. Они не зависят от других проектов и не входят в установщик.')}</span>
+      {row('talker', status?.talker)}
+      {row('codec', status?.codec)}
+      {error && <span style={{ ...fieldHint, color: WARN }}>{error}</span>}
+    </div>
+  );
+}
+
+interface Qwen3RuntimeStatus {
+  endpoint: string;
+  serverState: 'stopped' | 'starting' | 'managed' | 'external' | 'error';
+  serverError?: string;
+  runtime: { installed: boolean; backend?: string; platform: string };
+  models: { talker: Qwen3ModelInfo; codec: Qwen3ModelInfo };
+  install: { status: 'idle' | 'running' | 'done' | 'error'; output: string[]; error?: string };
+}
+function Qwen3RuntimePane({ ctx }: { ctx: FieldCtx }) {
+  const t = useT();
+  const [status, setStatus] = useState<Qwen3RuntimeStatus | null>(null);
+  const [busy, setBusy] = useState<'install' | 'start' | 'stop' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = async (): Promise<void> => {
+    const response = await fetch('/api/qwen3-runtime');
+    const value = await response.json().catch(() => null) as Qwen3RuntimeStatus | { error?: string } | null;
+    if (!response.ok || !value || !('runtime' in value)) {
+      throw new Error(value && 'error' in value && value.error ? value.error : t('Не удалось получить состояние локального движка'));
+    }
+    setStatus(value);
+  };
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/qwen3-runtime').then(async (response) => {
+      const value = await response.json().catch(() => null) as Qwen3RuntimeStatus | null;
+      if (!response.ok || !value || !('runtime' in value)) throw new Error(t('Не удалось получить состояние локального движка'));
+      if (active) setStatus(value);
+    }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : String(reason)); });
+    return () => { active = false; };
+  }, [t]);
+  useEffect(() => {
+    if (status?.install.status !== 'running') return;
+    const timer = setInterval(() => { void refresh().catch((reason) => setError(String(reason))); }, 1200);
+    return () => clearInterval(timer);
+  }, [status?.install.status]);
+  const action = async (name: 'install' | 'start' | 'stop'): Promise<void> => {
+    setBusy(name);
+    setError(null);
+    try {
+      const response = await fetch('/api/qwen3-runtime/' + name, { method: 'POST' });
+      const value = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(value && typeof value.error === 'string' ? value.error : t('Операция локального движка не выполнена'));
+      await refresh();
+      await ctx.refreshStatus();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+    finally { setBusy(null); }
+  };
+  const modelsReady = Boolean(status?.models.talker.valid && status?.models.codec.valid);
+  const serverLabel = status?.serverState === 'managed' ? t('Запущен OpenChatCut')
+    : status?.serverState === 'external' ? t('Внешний локальный сервер уже работает')
+    : status?.serverState === 'starting' ? t('Запускается…')
+    : status?.serverState === 'error' ? t('Ошибка запуска') : t('Остановлен');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 7, padding: '9px 0', borderTop: '1px solid ' + theme.border, borderBottom: '1px solid ' + theme.border }}>
+      <b style={{ fontSize: 11.5 }}>{t('Локальный движок Qwen3-TTS')}</b>
+      <span style={{ ...fieldHint, color: status?.runtime.installed ? ON : theme.textDim }}>
+        {status?.runtime.installed
+          ? t('Движок установлен · {backend} · {platform}', { backend: status.runtime.backend ?? 'auto', platform: status.runtime.platform })
+          : t('Движок ещё не собран для {platform}', { platform: status?.runtime.platform ?? '' })}
+      </span>
+      <span style={{ ...fieldHint, color: status?.serverState === 'managed' || status?.serverState === 'external' ? ON : theme.textDim }}>
+        {t('Состояние сервера: {state}', { state: serverLabel })}
+      </span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {!status?.runtime.installed && <button type="button" style={browseBtn}
+          disabled={busy !== null || status?.install.status === 'running'}
+          onClick={() => { void action('install'); }}>
+          {busy === 'install' || status?.install.status === 'running' ? t('Сборка…') : t('Собрать локальный движок')}
+        </button>}
+        {status?.runtime.installed && status?.serverState !== 'managed' && status?.serverState !== 'external'
+          ? <button type="button" style={browseBtn} disabled={busy !== null || !modelsReady}
+              onClick={() => { void action('start'); }}>{busy === 'start' ? t('Запуск…') : t('Запустить')}</button>
+          : null}
+        {status?.serverState === 'managed' && <button type="button" style={clearBtn}
+          disabled={busy !== null} onClick={() => { void action('stop'); }}>
+          {busy === 'stop' ? t('Остановка…') : t('Остановить')}
+        </button>}
+      </div>
+      {status?.install.output?.length ? <span style={fieldHint}>{status.install.output.slice(-3).join(' · ')}</span> : null}
+      {(error || status?.serverError || status?.install.error) && <span style={{ ...fieldHint, color: WARN }}>{error || status?.serverError || status?.install.error}</span>}
     </div>
   );
 }
