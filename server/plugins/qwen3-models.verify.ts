@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { qwen3ModelPaths, qwen3ModelSpec, qwen3ModelHeaderProblem } from '../qwen3-model-paths.ts';
+const paths = qwen3ModelPaths('C:/OpenChatCutData');
+assert.equal(paths.directory, join('C:/OpenChatCutData', 'models', 'qwen3-tts'));
+assert.equal(paths.talker, join(paths.directory, 'qwen-talker-1.7b-base-Q4_K_M.gguf'));
+assert.equal(paths.codec, join(paths.directory, 'qwen-tokenizer-12hz-Q4_K_M.gguf'));
+const talker = qwen3ModelSpec('talker'), codec = qwen3ModelSpec('codec');
+assert.ok(talker.minBytes < talker.maxBytes); assert.ok(codec.minBytes < codec.maxBytes);
+assert.equal(qwen3ModelHeaderProblem('talker', Buffer.from('GGUF'), talker.minBytes), null);
+assert.equal(qwen3ModelHeaderProblem('codec', Buffer.from('GGUF'), codec.minBytes), null);
+assert.match(qwen3ModelHeaderProblem('talker', Buffer.from('NOPE'), talker.minBytes) ?? '', /GGUF header/);
+assert.match(qwen3ModelHeaderProblem('codec', Buffer.from('GGUF'), 4) ?? '', /too small/);
+assert.match(qwen3ModelHeaderProblem('talker', Buffer.from('GGUF'), talker.maxBytes + 1) ?? '', /too large/);
+console.log('qwen3 model management verification passed');
