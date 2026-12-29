@@ -3,6 +3,7 @@ import { basename, dirname, extname, isAbsolute, join } from 'node:path';
 import { readFile, stat } from 'node:fs/promises';
 
 import type { Qwen3LocalOptions, ValidVoiceRequest } from './voice-types.ts';
+import { runtimeProfile } from '../runtime-profile.ts';
 
 const MAX_REFERENCE_BYTES = 50 * 1024 * 1024;
 const MAX_REFERENCE_TEXT_BYTES = 50_000;
@@ -20,7 +21,7 @@ function timeoutSignal(timeoutSeconds: number): AbortSignal {
   return AbortSignal.timeout(seconds * 1_000);
 }
 
-function pcmWaveSampleRate(bytes: Buffer, label: string): number {
+export function qwen3WavSampleRate(bytes: Buffer, label: string): number {
   if (bytes.length < 44 || bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WAVE') {
     throw new Error(label + ' is not a valid RIFF/WAVE file');
   }
@@ -69,9 +70,14 @@ function pcmWaveSampleRate(bytes: Buffer, label: string): number {
 }
 
 async function loadReference(options: Qwen3LocalOptions): Promise<{ wav: Buffer; text?: string }> {
-  const referencePath = options.referenceAudioPath.trim();
-  if (!referencePath) throw new Error('Configure QWEN3_TTS_REFERENCE_AUDIO in Settings before using local Qwen3-TTS');
-  if (!isAbsolute(referencePath)) throw new Error('QWEN3_TTS_REFERENCE_AUDIO must be an absolute file path');
+  const configuredReference = options.referenceAudioPath.trim();
+  if (!configuredReference) throw new Error('Import a reference WAV in OpenChatCut Settings before using local Qwen3-TTS');
+  const referencePath = configuredReference === 'managed:qwen3/reference.wav'
+    ? join(runtimeProfile().rootDir, 'voice-references', 'reference.wav')
+    : configuredReference;
+  if (!isAbsolute(referencePath)) {
+    throw new Error('QWEN3_TTS_REFERENCE_AUDIO must be an OpenChatCut-managed reference or an absolute legacy path');
+  }
   if (extname(referencePath).toLowerCase() !== '.wav') throw new Error('QWEN3_TTS_REFERENCE_AUDIO must point to a .wav file');
 
   const info = await stat(referencePath);
@@ -80,7 +86,7 @@ async function loadReference(options: Qwen3LocalOptions): Promise<{ wav: Buffer;
   }
   const wav = await readFile(referencePath);
   if (wav.length > MAX_REFERENCE_BYTES) throw new Error('Qwen3-TTS reference WAV exceeds 50 MiB');
-  pcmWaveSampleRate(wav, 'Qwen3-TTS reference audio');
+  qwen3WavSampleRate(wav, 'Qwen3-TTS reference audio');
 
   const transcriptPath = join(dirname(referencePath), basename(referencePath, extname(referencePath)) + '.txt');
   let transcript: string | undefined;
@@ -254,6 +260,6 @@ export async function qwen3LocalVoice(
   await assertResponse(speech, 'speech generation');
   const bytes = await readBoundedBody(speech, MAX_AUDIO_BYTES);
   if (!bytes.length) throw new Error('Qwen3-TTS returned empty audio');
-  const sampleRate = pcmWaveSampleRate(bytes, 'Qwen3-TTS output');
+  const sampleRate = qwen3WavSampleRate(bytes, 'Qwen3-TTS output');
   return { bytes, sampleRate };
 }

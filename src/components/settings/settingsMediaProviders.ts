@@ -194,12 +194,11 @@ export const VOICE_SETTINGS_GROUP: SettingsGroup = {
     },
     {
       key: 'voice/qwen3-local', vendor: 'qwen', title: '本地 Qwen3-TTS',
-      note: '本地 qwentts.cpp 兼容服务；无需云端 API。请先启动服务，并配置 WAV 参考音频。',
+      note: 'Локальный сервер qwentts.cpp; облачный API не требуется. Импортируйте WAV-референс в блоке ниже. Файлы останутся в данных OpenChatCut и не попадут в R2.',
       fields: [
         text('QWEN3_TTS_BASE_URL', '本地服务 URL', '默认 http://127.0.0.1:8080'),
         secret('QWEN3_TTS_API_KEY', 'API Key（可选）'),
-        text('QWEN3_TTS_VOICE_ID', '服务音色名称', '默认 low_bass_russ'),
-        text('QWEN3_TTS_REFERENCE_AUDIO', '参考 WAV 文件路径', 'Absolute path to a .wav file', 'Optional same-stem .txt supplies reference transcript; an empty file is rejected.'),
+        text('QWEN3_TTS_VOICE_ID', 'Имя голоса на сервере', 'local_voice'),
         text('QWEN3_TTS_LANGUAGE', '语言', '默认 Russian'),
         text('QWEN3_TTS_TIMEOUT_SECONDS', '超时（秒）', '默认 300，最大 3600'),
       ],

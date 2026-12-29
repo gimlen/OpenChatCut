@@ -3,7 +3,7 @@ import './decision-select.css';
 import { DECISIONS, decisionServices, defaultDecisionModel } from '../../../shared/decision';
 import { decisionMark } from '../../../shared/decision-catalog';
 import { useVisibleRefresh } from '../useLiveDirectories';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { theme, themeAlpha } from '../../theme';
 import { t, useT } from '../../i18n/locale';
 import { VendorIcon } from './vendorIcons';
@@ -99,6 +99,7 @@ export function VendorPane({ page, hint, ctx }: {
         {page.key === 'storage/projects' && <StorageLocationStatus status={ctx.status} refresh={ctx.refreshStatus} />}
         {page.note && <div style={pageNote}>{t(page.note)}</div>}
         {page.noteAction && <SettingsNoteAction config={page.noteAction} onOpenPage={ctx.openPage} />}
+        {page.key === 'voice/qwen3-local' && <Qwen3ReferencePane ctx={ctx} />}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: page.note ? 9 : 0 }}>
           {page.fields.filter(f => !page.key.startsWith('jev/') || f.kind !== 'toggle')
             .map(f => <FieldRow key={f.name} field={f} ctx={ctx} />)}
@@ -296,6 +297,128 @@ function codexReasoningOptions(
       label: option.reasoningEffort,
     })) ?? []),
   ];
+}
+
+
+interface Qwen3ReferenceStatus {
+  audio: { configured: boolean; bytes: number };
+  transcript: { configured: boolean; bytes: number };
+}
+
+function Qwen3ReferencePane({ ctx }: { ctx: FieldCtx }) {
+  const t = useT();
+  const [status, setStatus] = useState<Qwen3ReferenceStatus | null>(null);
+  const [busy, setBusy] = useState<'audio' | 'transcript' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = async (): Promise<void> => {
+    const response = await fetch('/api/qwen3-voice-reference');
+    const value = await response.json().catch(() => null) as Qwen3ReferenceStatus | { error?: string } | null;
+    if (!response.ok || !value || !('audio' in value) || !('transcript' in value)) {
+      throw new Error(value && 'error' in value && value.error ? value.error : t('Не удалось прочитать состояние голосового референса'));
+    }
+    setStatus(value);
+  };
+
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/qwen3-voice-reference')
+      .then(async (response) => {
+        const value = await response.json().catch(() => null) as Qwen3ReferenceStatus | null;
+        if (!response.ok || !value || !('audio' in value) || !('transcript' in value)) {
+          throw new Error(t('Не удалось прочитать состояние голосового референса'));
+        }
+        if (active) setStatus(value);
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason.message : String(reason));
+      });
+    return () => { active = false; };
+  }, [t]);
+
+  const upload = async (kind: 'audio' | 'transcript', file: File): Promise<void> => {
+    setBusy(kind);
+    setError(null);
+    try {
+      const expectedExtension = kind === 'audio' ? /\\.wav$/i : /\\.txt$/i;
+      const limit = kind === 'audio' ? 50 * 1024 * 1024 : 50_000;
+      if (!expectedExtension.test(file.name)) {
+        throw new Error(kind === 'audio' ? t('Выберите файл WAV') : t('Выберите файл TXT'));
+      }
+      if (!file.size || file.size > limit) {
+        throw new Error(kind === 'audio' ? t('WAV должен быть непустым и не больше 50 МиБ') : t('TXT должен быть непустым и не больше 50 КБ'));
+      }
+      const response = await fetch('/api/qwen3-voice-reference/' + kind, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file,
+      });
+      const value = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(value && typeof value.error === 'string' ? value.error : t('Не удалось импортировать файл'));
+      await refresh();
+      await ctx.refreshStatus();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const clear = async (kind: 'audio' | 'transcript'): Promise<void> => {
+    setBusy(kind);
+    setError(null);
+    try {
+      const response = await fetch('/api/qwen3-voice-reference/' + kind, { method: 'DELETE' });
+      const value = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(value && typeof value.error === 'string' ? value.error : t('Не удалось удалить файл'));
+      await refresh();
+      await ctx.refreshStatus();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 7, padding: '9px 0', borderTop: '1px solid ' + theme.border, borderBottom: '1px solid ' + theme.border }}>
+      <b style={{ fontSize: 11.5 }}>{t('Локальный голосовой референс')}</b>
+      <span style={fieldHint}>{t('WAV и TXT хранятся внутри данных OpenChatCut. Они не читаются из других проектов и не отправляются в R2.')}</span>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <label style={browseBtn}>
+          {busy === 'audio' ? t('Импорт WAV…') : t('Выбрать WAV')}
+          <input type="file" accept=".wav,audio/wav" disabled={busy !== null}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) void upload('audio', file);
+            }} style={{ display: 'none' }} />
+        </label>
+        <span style={{ ...fieldHint, color: status?.audio.configured ? ON : theme.textDim }}>
+          {status?.audio.configured ? t('WAV сохранён ({size} МиБ)', { size: (status.audio.bytes / 1024 / 1024).toFixed(2) }) : t('WAV не импортирован')}
+        </span>
+        {status?.audio.configured && <button type="button" onClick={() => { void clear('audio'); }}
+          disabled={busy !== null} style={clearBtn}>{t('Удалить')}</button>}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <label style={browseBtn}>
+          {busy === 'transcript' ? t('Импорт TXT…') : t('Выбрать TXT (необязательно)')}
+          <input type="file" accept=".txt,text/plain" disabled={busy !== null}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) void upload('transcript', file);
+            }} style={{ display: 'none' }} />
+        </label>
+        <span style={{ ...fieldHint, color: status?.transcript.configured ? ON : theme.textDim }}>
+          {status?.transcript.configured ? t('Текст сохранён ({bytes} байт)', { bytes: status.transcript.bytes }) : t('Текст не добавлен')}
+        </span>
+        {status?.transcript.configured && <button type="button" onClick={() => { void clear('transcript'); }}
+          disabled={busy !== null} style={clearBtn}>{t('Удалить')}</button>}
+      </div>
+      {error && <span style={{ ...fieldHint, color: WARN }}>{error}</span>}
+    </div>
+  );
 }
 
 export function FieldRow({ field, ctx }: { field: SettingsField; ctx: FieldCtx }) {

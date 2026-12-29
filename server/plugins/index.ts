@@ -33,6 +33,7 @@ import { normalizeMediaPlugin } from "./normalize-media.ts";
 import { probeMediaPlugin } from "./probe-media.ts";
 import { imageGenerationPlugin } from "./image.ts";
 import { voiceGenerationPlugin } from "./voice.ts";
+import { qwen3VoiceReferencePlugin } from "./qwen3-voice-reference.ts";
 import { aiVoiceOptions, transcriptionOptions } from "./media-provider-config.ts";
 import { soundGenerationPlugin } from "./sound.ts";
 import { musicGenerationPlugin } from "./music.ts";
@@ -89,6 +90,7 @@ export function serverPlugins(options: { projectStoreHttp?: boolean; confirmSkil
     copilotAgentPlugin(),
     claudeCodeAgentPlugin(),
     settingsPlugin(),
+    qwen3VoiceReferencePlugin(),
     exportStagePlugin(),
     exportPlugin(),
     exportDestinationPlugin(),
