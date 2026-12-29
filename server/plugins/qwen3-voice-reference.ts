@@ -143,9 +143,10 @@ export function qwen3VoiceReferencePlugin(): Plugin {
           await mkdir(paths.directory, { recursive: true });
           const target = kind === 'audio' ? paths.audio : paths.transcript;
           if (req.method === 'DELETE') {
-            await unlink(target).catch((error: NodeJS.ErrnoException) => {
+            const pathsToDelete = kind === 'audio' ? [paths.audio, paths.transcript] : [paths.transcript];
+            await Promise.all(pathsToDelete.map((path) => unlink(path).catch((error: NodeJS.ErrnoException) => {
               if (error.code !== 'ENOENT') throw error;
-            });
+            })));
             if (kind === 'audio') await setKeys({ QWEN3_TTS_REFERENCE_AUDIO: '' });
             sendJson(res, 200, await referenceState(paths));
             return;
