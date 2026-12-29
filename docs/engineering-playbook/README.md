@@ -8,7 +8,7 @@
 
 ## Imported into this repository
 
-The following selected core documents and templates were imported from the archive and adapted where needed for OpenChatCut. The five skills retain their portable procedure and metadata; the project entry point is tailored to this codebase:
+The selected core documents, templates, and five skills below are derived from the archive and have been shortened or adapted for OpenChatCut. The skills preserve the original topics and triggers, but are not byte-for-byte copies. The project entry point is tailored to this codebase:
 
 - `docs/00-system-architecture.md`
 - `docs/01-universal-principles.md`
@@ -19,7 +19,7 @@ The following selected core documents and templates were imported from the archi
 - `docs/09-security-and-trust.md`
 - `docs/19-research-first-development.md`
 - `templates/adr.md`, `templates/research-brief.md`, and `templates/task-brief.md`
-- Five portable skills under `.agents/skills/`: architecture review, code review, instruction audit, technology research, and test planning.
+- Five adapted skills under `.agents/skills/`: architecture review, code review, instruction audit, technology research, and test planning.
 - `BOOTSTRAP.md` — project-aware fallback instructions for clients that do not automatically load `AGENTS.md`.
 - `references/implementation-patterns/` — durable, version-pinned research and implementation references.
 
