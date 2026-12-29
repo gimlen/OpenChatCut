@@ -37,20 +37,22 @@ function runtimeRoot(): string {
   return join(process.cwd(), 'desktop-resources', 'qwen3-tts');
 }
 async function findRuntime(): Promise<{ path: string; backend: string; directory: string } | null> {
-  const override = process.env.OPENCHATCUT_QWEN3_TTS_SERVER?.trim();
-  if (override) {
-    const path = resolve(override);
-    if (await isFile(path)) return { path, backend: 'override', directory: dirname(path) };
-  }
+  // Prefer the runtime copied into OpenChatCut's own resource directory.
+  // OPENCHATCUT_QWEN3_TTS_SERVER is a migration/override fallback only.
   const root = runtimeRoot();
   let entries: string[] = [];
-  try { entries = await readdir(root); } catch { return null; }
+  try { entries = await readdir(root); } catch { entries = []; }
   const prefix = `${process.platform}-${process.arch}-`;
   for (const backend of ['vulkan', 'metal', 'cuda', 'cpu']) {
     const dir = join(root, prefix + backend);
     if (!entries.includes(prefix + backend)) continue;
     const path = join(dir, process.platform === 'win32' ? 'tts-server.exe' : 'tts-server');
     if (await isFile(path)) return { path, backend, directory: dir };
+  }
+  const override = process.env.OPENCHATCUT_QWEN3_TTS_SERVER?.trim();
+  if (override) {
+    const path = resolve(override);
+    if (await isFile(path)) return { path, backend: 'override', directory: dirname(path) };
   }
   return null;
 }
