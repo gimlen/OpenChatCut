@@ -237,6 +237,17 @@ export function serverPlugins(options: { projectStoreHttp?: boolean; confirmSkil
       get speechifyModel() {
         return getKey("SPEECHIFY_TTS_MODEL") || "simba-multilingual";
       },
+      qwen3Local: {
+        get baseUrl() { return getKey("QWEN3_TTS_BASE_URL") || "http://127.0.0.1:8080"; },
+        get apiKey() { return getKey("QWEN3_TTS_API_KEY"); },
+        get voiceId() { return getKey("QWEN3_TTS_VOICE_ID") || "low_bass_russ"; },
+        get referenceAudioPath() { return getKey("QWEN3_TTS_REFERENCE_AUDIO"); },
+        get language() { return getKey("QWEN3_TTS_LANGUAGE") || "Russian"; },
+        get timeoutSeconds() {
+          const value = Number(getKey("QWEN3_TTS_TIMEOUT_SECONDS") || 300);
+          return Number.isFinite(value) && value >= 1 && value <= 3600 ? value : 300;
+        },
+      },
       ai: aiVoiceOptions(),
     }),
     soundGenerationPlugin({

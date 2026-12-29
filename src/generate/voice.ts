@@ -11,7 +11,8 @@ export type VoiceProvider =
   | 'openai'
   | 'gemini'
   | 'mistral'
-  | 'cartesia';
+  | 'cartesia'
+  | 'qwen3-local';
 
 export interface SubmitVoiceArgs {
   provider: VoiceProvider;
@@ -24,6 +25,8 @@ export interface SubmitVoiceArgs {
   style?: number;
   useSpeakerBoost?: boolean;
   languageCode?: string;
+  language?: string;
+  temperature?: number;
   seed?: number;
   outputFormat?: string;
   instructions?: string;
@@ -90,7 +93,7 @@ export async function submitVoice(args: SubmitVoiceArgs, state: TimelineState): 
   const text = args.text.trim();
   const voiceId = args.voiceId.trim();
   if (!text) throw new Error('text is required');
-  if (!voiceId && !args.timbreWeights?.length && args.provider !== 'doubao') {
+  if (!voiceId && !args.timbreWeights?.length && args.provider !== 'doubao' && args.provider !== 'qwen3-local') {
     throw new Error('voiceId is required unless MiniMax timbreWeights are provided');
   }
   const response = await fetch('/generate/voice', {

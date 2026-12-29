@@ -3,6 +3,7 @@ import type { Plugin } from 'vite';
 
 import { generateAiVoice, isAiVoiceProvider } from './voice-ai-sdk.ts';
 import { saveVoiceAudio, saveVoiceSubtitle } from './voice-media.ts';
+import { qwen3LocalVoice } from './voice-qwen3-local.ts';
 import { doubaoVoice, elevenLabsVoice, fishAudioVoice, inworldVoice, minimaxVoice, speechifyVoice } from './voice-providers.ts';
 import type { VoiceOptions, VoiceProvider, VoiceRequest } from './voice-types.ts';
 import { validateVoiceRequest } from './voice-validation.ts';
@@ -43,7 +44,16 @@ export function voiceGenerationPlugin(options: VoiceOptions): Plugin {
       server.middlewares.use('/generate/voice', async (req, res) => {
         if (req.method !== 'POST') { sendJson(res, 405, { error: 'method not allowed — use POST' }); return; }
         try {
-          const input = validateVoiceRequest(await readJson(req));
+          const input = validateVoiceRequest(await readJson(req), {
+            qwen3VoiceId: options.qwen3Local.voiceId,
+            qwen3Language: options.qwen3Local.language,
+          });
+          if (input.provider === 'qwen3-local') {
+            const audio = await qwen3LocalVoice(options.qwen3Local, input);
+            const saved = await saveVoiceAudio(audio.bytes, 'wav', audio.sampleRate);
+            sendJson(res, 200, saved);
+            return;
+          }
           if (isAiVoiceProvider(input.provider)) {
             const audio = await generateAiVoice(options, input);
             const saved = await saveVoiceAudio(audio.bytes, audio.codec, audio.sampleRate);

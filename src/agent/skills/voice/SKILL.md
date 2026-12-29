@@ -42,12 +42,13 @@ Use `submit_voice` to create a TTS audio asset. The current MCP tool contract is
 
 - `provider` is required. Configured choices may be `doubao`, `elevenlabs`,
   `minimax`, `inworld`, `fishaudio`, `speechify`, `openai`, `gemini`,
-  `mistral`, or `cartesia`. All providers are opt-in; use only providers shown
+  `mistral`, `cartesia`, or `qwen3-local`. All providers are opt-in; use only providers shown
   as configured in the capabilities prompt.
 - `voiceId` is required, concrete, and provider-specific. The only exceptions are
   deliberate MiniMax `timbreWeights` mixing, where `voiceId` must be empty, and
-  Doubao when Settings → 配音 / TTS → 豆包 TTS has a default 音色 ID (the server
-  uses it when `voiceId` is omitted). Do not mix catalogs.
+  Doubao when Settings → 配音 / TTS → 豆包 TTS has a default 音色 ID, and
+  `qwen3-local` when the saved local voice name is configured. The server uses
+  those defaults when `voiceId` is omitted. Do not mix catalogs.
 - Doubao `voiceId` accepts either a curated alias from
   [references/voices.md](references/voices.md) or the exact Volcengine speaker
   ID the user supplies (for example `S_5wulnA7i2` or
@@ -57,6 +58,7 @@ Use `submit_voice` to create a TTS audio asset. The current MCP tool contract is
   only Doubao, ElevenLabs, and MiniMax. Other providers have no bundled preset
   or sample catalog in OpenChatCut. Require a concrete voice ID from the user or
   their provider account; never invent a preset or `/voice-samples/...` URL.
+- Local Qwen3-TTS uses the configured local qwentts.cpp-compatible server and WAV reference in Settings → 配音 / TTS → 本地 Qwen3-TTS. A same-stem `.txt` file is optional and supplies the reference transcript; an empty file is an error. For this provider, `language`, `seed`, and `temperature` are supported; do not send cloud-provider controls.
 - AI SDK-backed fields are provider-specific: OpenAI supports `modelId`,
   `speed`, `outputFormat`, and `instructions`; Gemini supports `modelId`,
   `outputFormat`, and `instructions`; Mistral supports `modelId` and
@@ -372,12 +374,15 @@ submit_sound({
 
 | Field | Description | Notes |
 | --- | --- | --- |
-| `provider` | `doubao`, `elevenlabs`, `minimax`, `inworld`, `fishaudio`, `speechify`, `openai`, `gemini`, `mistral`, or `cartesia` | Required; configured choices only |
+| `provider` | `doubao`, `elevenlabs`, `minimax`, `inworld`, `fishaudio`, `speechify`, `openai`, `gemini`, `mistral`, `cartesia`, or `qwen3-local` | Required; configured choices only |
 | `text` | Text to synthesize | Required |
-| `voiceId` | Concrete provider-specific voice ID | Required except MiniMax timbre mix |
+| `voiceId` | Concrete provider-specific voice ID | Required except MiniMax mix, saved Doubao default, or saved Qwen3 local voice |
 | `modelId` | Provider model override | ElevenLabs, Inworld, Fish Audio, Speechify, OpenAI, Gemini, Mistral, Cartesia |
 | `speed` | Speech speed | ElevenLabs, MiniMax, OpenAI, Cartesia |
 | `languageCode` | Language hint/code | ElevenLabs, Cartesia |
+| `language` | Human-readable language | Local Qwen3-TTS |
+| `temperature` | Sampling temperature (0–2) | Local Qwen3-TTS |
+| `seed` | Reproducibility seed | ElevenLabs, Local Qwen3-TTS |
 | `outputFormat` | Provider-supported output format | ElevenLabs, OpenAI, Gemini, Mistral, Cartesia |
 | `instructions` | Natural-language delivery direction | OpenAI, Gemini |
 | `speedRatio` | Speech speed | Doubao only |

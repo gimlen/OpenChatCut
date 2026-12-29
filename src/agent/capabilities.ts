@@ -111,6 +111,7 @@ const CAP_PROVIDERS: Partial<Record<CapabilityKey, ProviderRow[]>> = {
     { label: 'Gemini', arg: 'gemini', argKey: 'provider', need: [['GEMINI_API_KEY']] },
     { label: 'Mistral Voxtral', arg: 'mistral', argKey: 'provider', need: [['LLM_MISTRAL_API_KEY']] },
     { label: 'Cartesia', arg: 'cartesia', argKey: 'provider', need: [['CARTESIA_API_KEY']] },
+    { label: 'Local Qwen3-TTS', arg: 'qwen3-local', argKey: 'provider', need: [['QWEN3_TTS_REFERENCE_AUDIO']] },
   ],
   video: [
     { label: 'OFox', arg: 'ofox', argKey: 'model', need: [['LLM_OFOX_API_KEY']] },
@@ -182,6 +183,12 @@ function falModelSuffix(cap: CapabilityKey): string {
     + (selected ? `Saved Fal model: ${selected.id}.`
       : 'No Fal model selected: ask which Fal model to use before submitting; do not silently default to Seedance.')
     + ' Only the documented common inputs are supported; use the selected model constraints in the tool schema.';
+}
+
+function qwen3LocalVoiceSuffix(): string {
+  if (!liveKeys?.QWEN3_TTS_REFERENCE_AUDIO?.configured) return '';
+  const voice = (liveModels?.QWEN3_TTS_VOICE_ID ?? 'low_bass_russ').trim() || 'low_bass_russ';
+  return '\nLocal Qwen3-TTS default voice ID: ' + voice + '. For provider=qwen3-local omit voiceId to use this configured reference voice unless the user explicitly asks for another registered name.';
 }
 
 function doubaoSpeakerSuffix(): string {
@@ -257,7 +264,7 @@ export function capabilitiesPrompt(
   }
   return `\n\n# Available capabilities (based on configured API keys; local editing is always available without keys)\n`
     + `✅ Configured: ${on.length ? on.join(', ') : '(no key-gated capabilities)'}.\n`
-    + falModelSuffix('image') + falModelSuffix('video') + doubaoSpeakerSuffix() + stockFirecrawlSuffix() + '\n'
+    + falModelSuffix('image') + falModelSuffix('video') + doubaoSpeakerSuffix() + qwen3LocalVoiceSuffix() + stockFirecrawlSuffix() + '\n'
     + `⬜ Not configured — do not promise these in a plan or call them; they return "not configured" and waste a turn:\n`
     + (off.length ? off.map((s) => `  - ${s}`).join('\n') : '  (none)')
     + '\nWhen an unavailable capability is needed, follow its fallback above or tell the user that the capability is not configured'

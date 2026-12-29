@@ -112,6 +112,7 @@ export const VOICE_SETTINGS_GROUP: SettingsGroup = {
     { value: 'gemini', label: 'Google Gemini' },
     { value: 'mistral', label: 'Mistral Voxtral' },
     { value: 'cartesia', label: 'Cartesia' },
+    { value: 'qwen3-local', label: '本地 Qwen3-TTS' },
   ]),
   vendors: [
     {
@@ -191,6 +192,18 @@ export const VOICE_SETTINGS_GROUP: SettingsGroup = {
         modelText('CARTESIA_TTS_MODEL', '配音模型', 'sonic-3'),
       ],
     },
+    {
+      key: 'voice/qwen3-local', vendor: 'qwen', title: '本地 Qwen3-TTS',
+      note: '本地 qwentts.cpp 兼容服务；无需云端 API。请先启动服务，并配置 WAV 参考音频。',
+      fields: [
+        text('QWEN3_TTS_BASE_URL', '本地服务 URL', '默认 http://127.0.0.1:8080'),
+        secret('QWEN3_TTS_API_KEY', 'API Key（可选）'),
+        text('QWEN3_TTS_VOICE_ID', '服务音色名称', '默认 low_bass_russ'),
+        text('QWEN3_TTS_REFERENCE_AUDIO', '参考 WAV 文件路径', 'Absolute path to a .wav file', 'Optional same-stem .txt supplies reference transcript; an empty file is rejected.'),
+        text('QWEN3_TTS_LANGUAGE', '语言', '默认 Russian'),
+        text('QWEN3_TTS_TIMEOUT_SECONDS', '超时（秒）', '默认 300，最大 3600'),
+      ],
+    },
   ],
 };
 
@@ -260,6 +273,7 @@ export const ROUTE_NEEDS: Record<string, readonly (readonly string[])[]> = {
   gemini: [['GEMINI_API_KEY']],
   mistral: [['LLM_MISTRAL_API_KEY']],
   cartesia: [['CARTESIA_API_KEY']],
+  'qwen3-local': [['QWEN3_TTS_REFERENCE_AUDIO']],
   assemblyai: [['ASSEMBLYAI_API_KEY']],
   local: [[]],
   deepgram: [['DEEPGRAM_API_KEY']],
