@@ -45,18 +45,25 @@ function pcmWaveSampleRate(bytes: Buffer, label: string): number {
       channels = bytes.readUInt16LE(start + 2);
       sampleRate = bytes.readUInt32LE(start + 4);
       bitsPerSample = bytes.readUInt16LE(start + 14);
+      // Match qwentts.cpp's WAV decoder: accept classic PCM/IEEE-float
+      // and WAVE_FORMAT_EXTENSIBLE with PCM or IEEE-float subformats.
+      if (format === 0xfffe && size >= 40) {
+        const subformat = bytes.readUInt16LE(start + 24);
+        if (subformat === 1 || subformat === 3) format = subformat;
+      }
     } else if (chunk === 'data') {
       hasAudioData = size > 0;
     }
     offset = end + (size % 2);
   }
 
-  if (!hasAudioData || format !== 1 || channels == null || sampleRate == null || bitsPerSample == null) {
-    throw new Error(label + ' must contain non-empty PCM audio data');
+  const supportedEncoding = (format === 1 && (bitsPerSample === 16 || bitsPerSample === 24))
+    || (format === 3 && bitsPerSample === 32);
+  if (!hasAudioData || !supportedEncoding || channels == null || sampleRate == null) {
+    throw new Error(label + ' must contain non-empty PCM16/PCM24 or IEEE-float32 WAV audio data');
   }
-  if ((channels !== 1 && channels !== 2) || sampleRate < 8_000 || sampleRate > 192_000
-    || ![16, 24, 32].includes(bitsPerSample)) {
-    throw new Error(label + ' must be PCM WAV (16/24/32-bit, mono or stereo, 8–192 kHz)');
+  if ((channels !== 1 && channels !== 2) || sampleRate < 8_000 || sampleRate > 192_000) {
+    throw new Error(label + ' must be mono or stereo WAV audio at 8–192 kHz');
   }
   return sampleRate;
 }
