@@ -168,7 +168,11 @@ function configuredProviders(cap: CapabilityKey): ProviderRow[] {
   const rows = CAP_PROVIDERS[cap];
   if (!rows || !liveKeys) return [];
   const has = (name: string): boolean => Boolean(liveKeys?.[name]?.configured);
-  return rows.filter((row) => row.need.some((group) => group.every(has)));
+  return rows.filter((row) => {
+    if (cap === 'voice' && row.arg === 'qwen3-local'
+      && liveModels?.QWEN3_TTS_REFERENCE_AUDIO !== 'managed:qwen3/reference.wav') return false;
+    return row.need.some((group) => group.every(has));
+  });
 }
 
 function falModelSuffix(cap: CapabilityKey): string {
@@ -186,8 +190,9 @@ function falModelSuffix(cap: CapabilityKey): string {
 }
 
 function qwen3LocalVoiceSuffix(): string {
-  if (!liveKeys?.QWEN3_TTS_REFERENCE_AUDIO?.configured) return '';
-  const voice = (liveModels?.QWEN3_TTS_VOICE_ID ?? 'low_bass_russ').trim() || 'low_bass_russ';
+  if (!liveKeys?.QWEN3_TTS_REFERENCE_AUDIO?.configured
+    || liveModels?.QWEN3_TTS_REFERENCE_AUDIO !== 'managed:qwen3/reference.wav') return '';
+  const voice = (liveModels?.QWEN3_TTS_VOICE_ID ?? 'local_voice').trim() || 'local_voice';
   return '\nLocal Qwen3-TTS default voice ID: ' + voice + '. For provider=qwen3-local omit voiceId to use this configured reference voice unless the user explicitly asks for another registered name.';
 }
 

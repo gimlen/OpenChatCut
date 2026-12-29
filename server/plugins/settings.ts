@@ -94,9 +94,17 @@ async function settingsBody(restartRequired = false) {
   const status = keyStatus();
   const configured = readDataDirPointer() ?? '';
   const pending = isIsolatedDevProfile(profile) || process.env[DATA_DIR_ENV]?.trim() ? null : await readPendingRelocation();
+  const managedQwenReference = getKey('QWEN3_TTS_REFERENCE_AUDIO') === 'managed:qwen3/reference.wav';
   return {
     ...status,
-    keys: { ...status.keys, [DATA_DIR_ENV]: { configured: Boolean(configured), source: configured ? 'runtime' : 'none' } },
+    keys: {
+      ...status.keys,
+      QWEN3_TTS_REFERENCE_AUDIO: {
+        configured: managedQwenReference,
+        source: managedQwenReference ? 'runtime' : 'none',
+      },
+      [DATA_DIR_ENV]: { configured: Boolean(configured), source: configured ? 'runtime' : 'none' },
+    },
     // The storage root is configuration, not a credential: echo it raw so the
     // settings field shows where projects actually live. It is not a keystore
     // key (the keystore lives inside the root), hence the explicit merge.

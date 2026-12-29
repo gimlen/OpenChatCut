@@ -161,3 +161,23 @@ assert.ok(firecrawlStock.includes('only FIRECRAWL_API_KEY is configured'),
 assert.ok(firecrawlStock.includes('do not pass platforms=firecrawl'),
   'Firecrawl is not advertised as a platforms value');
 applyLiveKeyStatus({});
+
+
+// Managed Qwen3 references are portable; legacy absolute paths from another
+// project must not enable or advertise the local voice provider.
+applyLiveKeyStatus({ QWEN3_TTS_REFERENCE_AUDIO: { configured: true } });
+applyLiveModels({
+  QWEN3_TTS_REFERENCE_AUDIO: 'D:/OtherProject/voice/reference.wav',
+  QWEN3_TTS_VOICE_ID: 'legacy_voice',
+});
+const legacyQwen = capabilitiesPrompt({ ...ALL_OFF, voice: true });
+assert.ok(!legacyQwen.includes('Local Qwen3-TTS'), 'legacy absolute voice paths do not expose the local provider');
+applyLiveModels({
+  QWEN3_TTS_REFERENCE_AUDIO: 'managed:qwen3/reference.wav',
+  QWEN3_TTS_VOICE_ID: 'local_voice',
+});
+const managedQwen = capabilitiesPrompt({ ...ALL_OFF, voice: true });
+assert.ok(managedQwen.includes('Local Qwen3-TTS'), 'managed reference enables local Qwen3-TTS');
+assert.ok(managedQwen.includes('local_voice'), 'managed local voice uses the generic default ID');
+applyLiveKeyStatus({});
+applyLiveModels({});

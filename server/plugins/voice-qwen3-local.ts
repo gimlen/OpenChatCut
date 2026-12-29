@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { basename, dirname, extname, isAbsolute, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { readFile, stat } from 'node:fs/promises';
 
 import type { Qwen3LocalOptions, ValidVoiceRequest } from './voice-types.ts';
@@ -71,14 +71,10 @@ export function qwen3WavSampleRate(bytes: Buffer, label: string): number {
 
 async function loadReference(options: Qwen3LocalOptions): Promise<{ wav: Buffer; text?: string }> {
   const configuredReference = options.referenceAudioPath.trim();
-  if (!configuredReference) throw new Error('Import a reference WAV in OpenChatCut Settings before using local Qwen3-TTS');
-  const referencePath = configuredReference === 'managed:qwen3/reference.wav'
-    ? join(runtimeProfile().rootDir, 'voice-references', 'reference.wav')
-    : configuredReference;
-  if (!isAbsolute(referencePath)) {
-    throw new Error('QWEN3_TTS_REFERENCE_AUDIO must be an OpenChatCut-managed reference or an absolute legacy path');
+  if (configuredReference !== 'managed:qwen3/reference.wav') {
+    throw new Error('Import a reference WAV through OpenChatCut Settings before using local Qwen3-TTS');
   }
-  if (extname(referencePath).toLowerCase() !== '.wav') throw new Error('QWEN3_TTS_REFERENCE_AUDIO must point to a .wav file');
+  const referencePath = join(runtimeProfile().rootDir, 'voice-references', 'reference.wav');
 
   const info = await stat(referencePath);
   if (!info.isFile() || info.size === 0 || info.size > MAX_REFERENCE_BYTES) {
