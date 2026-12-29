@@ -175,7 +175,8 @@ export class Qwen3RuntimeManager {
     this.installTask = { status: 'running', output: [], startedAt: new Date().toISOString() };
     const installEnv = { ...process.env };
     const configuredBackend = getKey('QWEN3_TTS_BACKEND').trim().toLowerCase();
-    if (configuredBackend && configuredBackend !== 'auto') installEnv.OPENCHATCUT_QWEN3_TTS_BACKEND = configuredBackend;
+    if (configuredBackend === 'auto') delete installEnv.OPENCHATCUT_QWEN3_TTS_BACKEND;
+    else if (configuredBackend) installEnv.OPENCHATCUT_QWEN3_TTS_BACKEND = configuredBackend;
     const child = spawn(process.execPath, [script], { cwd: process.cwd(), env: installEnv, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     this.installChild = child;
     const push = (chunk: Buffer): void => {
