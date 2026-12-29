@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { qwen3LocalVoice } from './voice-qwen3-local.ts';
 import { validateVoiceRequest } from './voice-validation.ts';
 import type { Qwen3LocalOptions, ValidVoiceRequest } from './voice-types.ts';
 
@@ -58,13 +57,18 @@ function float32StereoWav(sampleRate: number): Buffer {
 }
 
 const root = await mkdtemp(join(tmpdir(), 'openchatcut-qwen3-'));
-const referencePath = join(root, 'reference.wav');
-const transcriptPath = join(root, 'reference.txt');
+const originalDataDir = process.env.OPENCHATCUT_DATA_DIR;
+process.env.OPENCHATCUT_DATA_DIR = root;
+// Load the runtime profile only after pointing it at this test's isolated data root.
+const { qwen3LocalVoice } = await import('./voice-qwen3-local.ts');
+const referenceDirectory = join(root, 'voice-references');
+const referencePath = join(referenceDirectory, 'reference.wav');
+const transcriptPath = join(referenceDirectory, 'reference.txt');
 const options: Qwen3LocalOptions = {
   baseUrl: 'http://127.0.0.1:8080',
   apiKey: '',
   voiceId: 'local-test-voice',
-  referenceAudioPath: referencePath,
+  referenceAudioPath: 'managed:qwen3/reference.wav',
   language: 'Russian',
   timeoutSeconds: 30,
 };
@@ -94,6 +98,7 @@ globalThis.fetch = (async (url, init) => {
 }) as typeof fetch;
 
 try {
+  await mkdir(referenceDirectory, { recursive: true });
   const reference = pcmWav(48_000, true);
   await writeFile(referencePath, reference);
   await writeFile(transcriptPath, 'Исходная фраза для клонирования голоса.');
@@ -173,10 +178,19 @@ try {
   assert.throws(() => validateVoiceRequest({
     provider: 'doubao', text: 'test', voiceId: 'voice', language: 'Russian',
   }), /(?:only accepts|accepts only)/);
-  await assert.rejects(() => qwen3LocalVoice({ ...options, referenceAudioPath: '' }, input), /Configure QWEN3_TTS_REFERENCE_AUDIO/);
+  await assert.rejects(
+    () => qwen3LocalVoice({ ...options, referenceAudioPath: referencePath }, input),
+    /Import a reference WAV through OpenChatCut Settings/,
+  );
+  await assert.rejects(
+    () => qwen3LocalVoice({ ...options, referenceAudioPath: '' }, input),
+    /Import a reference WAV through OpenChatCut Settings/,
+  );
 } finally {
   globalThis.fetch = originalFetch;
   await rm(root, { recursive: true, force: true });
+  if (originalDataDir === undefined) delete process.env.OPENCHATCUT_DATA_DIR;
+  else process.env.OPENCHATCUT_DATA_DIR = originalDataDir;
 }
 
 console.log('voice-qwen3-local verification passed');
