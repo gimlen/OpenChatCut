@@ -6,6 +6,7 @@ import { saveVoiceAudio, saveVoiceSubtitle } from './voice-media.ts';
 import { qwen3LocalVoice } from './voice-qwen3-local.ts';
 import { doubaoVoice, elevenLabsVoice, fishAudioVoice, inworldVoice, minimaxVoice, speechifyVoice } from './voice-providers.ts';
 import type { VoiceOptions, VoiceProvider, VoiceRequest } from './voice-types.ts';
+import type { Qwen3RuntimeManager } from './qwen3-runtime.ts';
 import { validateVoiceRequest } from './voice-validation.ts';
 
 export { validateVoiceRequest };
@@ -37,7 +38,7 @@ function audioDescriptor(provider: VoiceProvider, outputFormat: string, audioFor
   return { codec: 'mp3', sampleRate: 24_000 };
 }
 
-export function voiceGenerationPlugin(options: VoiceOptions): Plugin {
+export function voiceGenerationPlugin(options: VoiceOptions, qwen3Runtime?: Qwen3RuntimeManager): Plugin {
   return {
     name: 'openchatcut-voice-generation',
     configureServer(server) {
@@ -49,6 +50,7 @@ export function voiceGenerationPlugin(options: VoiceOptions): Plugin {
             qwen3Language: options.qwen3Local.language,
           });
           if (input.provider === 'qwen3-local') {
+            await qwen3Runtime?.ensureRunning();
             const audio = await qwen3LocalVoice(options.qwen3Local, input);
             const saved = await saveVoiceAudio(audio.bytes, 'wav', audio.sampleRate);
             sendJson(res, 200, saved);
