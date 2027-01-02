@@ -99,8 +99,8 @@ export const localAsrPage: SettingsVendorPage = {
 
 export const VOICE_SETTINGS_GROUP: SettingsGroup = {
   key: 'voice',
-  title: '配音 / TTS',
-  hint: 'submit_voice · 文字转配音，任一厂商即可。',
+  title: 'Озвучка / TTS',
+  hint: 'submit_voice · преобразование текста в речь через локальные или облачные службы.',
   route: routeSelect('PREFERRED_VOICE_VENDOR', [
     { value: 'elevenlabs', label: 'ElevenLabs' },
     { value: 'doubao', label: '豆包' },
@@ -112,6 +112,7 @@ export const VOICE_SETTINGS_GROUP: SettingsGroup = {
     { value: 'gemini', label: 'Google Gemini' },
     { value: 'mistral', label: 'Mistral Voxtral' },
     { value: 'cartesia', label: 'Cartesia' },
+    { value: 'qwen3-local', label: 'Локальный Qwen3-TTS' },
   ]),
   vendors: [
     {
@@ -191,6 +192,31 @@ export const VOICE_SETTINGS_GROUP: SettingsGroup = {
         modelText('CARTESIA_TTS_MODEL', '配音模型', 'sonic-3'),
       ],
     },
+    {
+      key: 'voice/qwen3-local', vendor: 'qwen', title: 'Локальный Qwen3-TTS',
+      note: 'Локальный сервер qwentts.cpp; облачный API не требуется. Импортируйте WAV-референс в блоке ниже. Файлы останутся в данных OpenChatCut и не попадут в R2.',
+      fields: [
+        text('QWEN3_TTS_BASE_URL', 'Адрес локального сервера', 'http://127.0.0.1:8080'),
+        secret('QWEN3_TTS_API_KEY', 'Ключ API (необязательно)'),
+        text('QWEN3_TTS_VOICE_ID', 'Имя голоса на сервере', 'local_voice'),
+        text('QWEN3_TTS_LANGUAGE', 'Язык синтеза', 'Russian'),
+        text('QWEN3_TTS_TIMEOUT_SECONDS', 'Тайм-аут (секунды)', '300; максимум 3600'),
+        {
+          name: 'QWEN3_TTS_BACKEND',
+          label: 'Вычислительный backend',
+          kind: 'select',
+          defaultLabel: 'Автоматически',
+          note: 'Для сборки Vulkan необходим установленный Vulkan SDK и переменная VULKAN_SDK.',
+          options: [
+            { value: 'auto', label: 'Автоматически' },
+            { value: 'cpu', label: 'CPU' },
+            { value: 'vulkan', label: 'Vulkan (AMD / Intel / NVIDIA)' },
+            { value: 'cuda', label: 'CUDA (NVIDIA)' },
+            { value: 'metal', label: 'Metal (Apple)' },
+          ],
+        },
+      ],
+    },
   ],
 };
 
@@ -260,6 +286,7 @@ export const ROUTE_NEEDS: Record<string, readonly (readonly string[])[]> = {
   gemini: [['GEMINI_API_KEY']],
   mistral: [['LLM_MISTRAL_API_KEY']],
   cartesia: [['CARTESIA_API_KEY']],
+  'qwen3-local': [['QWEN3_TTS_REFERENCE_AUDIO']],
   assemblyai: [['ASSEMBLYAI_API_KEY']],
   local: [[]],
   deepgram: [['DEEPGRAM_API_KEY']],

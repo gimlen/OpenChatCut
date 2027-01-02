@@ -1459,7 +1459,7 @@
     },
     {
       "name": "submit_voice",
-      "description": "Generate one TTS audio asset with ElevenLabs, Doubao, MiniMax, Inworld, Fish Audio, Speechify, OpenAI, Gemini, Mistral, or Cartesia. Creates a media-pool asset only; it does not place or replace timeline items. Confirm a configured provider and concrete provider-specific voice; MiniMax timbreWeights may mix voices with an empty voiceId.",
+      "description": "Generate one TTS audio asset with ElevenLabs, Doubao, MiniMax, Inworld, Fish Audio, Speechify, OpenAI, Gemini, Mistral, Cartesia, or local Qwen3-TTS. Creates a media-pool asset only; it does not place or replace timeline items. Confirm a configured provider and concrete provider-specific voice; local Qwen3-TTS may use the saved reference voice, and MiniMax timbreWeights may mix voices with an empty voiceId.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1475,9 +1475,10 @@
               "openai",
               "gemini",
               "mistral",
-              "cartesia"
+              "cartesia",
+              "qwen3-local"
             ],
-            "description": "Required opt-in provider. Use only a provider listed as configured in capabilities. Voice IDs and catalogs are never interchangeable."
+            "description": "Required opt-in provider. Use only a provider listed as configured in capabilities. Voice IDs and catalogs are never interchangeable. qwen3-local uses the saved local WAV reference and default voice from Settings."
           },
           "text": {
             "type": "string",
@@ -1486,7 +1487,7 @@
           },
           "voiceId": {
             "type": "string",
-            "description": "Concrete provider-specific voice ID confirmed by the user. Required except MiniMax timbreWeights mixing and Doubao when a default speaker ID is saved in Settings. For Doubao, pass the exact Volcengine speaker ID verbatim (for example S_5wulnA7i2 or zh_female_vv_uranus_bigtts); it is sent unchanged as references[].speaker. Do not invent a preset or reuse an ID from another provider."
+            "description": "Concrete provider-specific voice ID confirmed by the user. Required except MiniMax timbreWeights mixing, Doubao when a default speaker ID is saved in Settings, and qwen3-local when its default voice is saved in Settings. For Doubao, pass the exact Volcengine speaker ID verbatim (for example S_5wulnA7i2 or zh_female_vv_uranus_bigtts); it is sent unchanged as references[].speaker. Do not invent a preset or reuse an ID from another provider."
           },
           "modelId": {
             "type": "string",
@@ -1524,11 +1525,21 @@
             "type": "string",
             "description": "ElevenLabs or Cartesia only. Provider/model support is validated server-side."
           },
+          "language": {
+            "type": "string",
+            "description": "Local Qwen3-TTS only; human-readable language such as Russian or English. Defaults to Settings."
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2,
+            "description": "Local Qwen3-TTS only. Defaults to 0.9."
+          },
           "seed": {
             "type": "integer",
             "minimum": 0,
             "maximum": 4294967295,
-            "description": "ElevenLabs reproducibility seed."
+            "description": "ElevenLabs or local Qwen3-TTS reproducibility seed."
           },
           "outputFormat": {
             "type": "string",

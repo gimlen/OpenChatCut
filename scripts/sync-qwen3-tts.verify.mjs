@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { chooseQwenBackend, qwenCmakeOptions, usageProbeProblem } from './sync-qwen3-tts.mjs';
+assert.equal(chooseQwenBackend('darwin', {}), 'metal');
+assert.equal(chooseQwenBackend('win32', {}), 'cpu');
+assert.equal(chooseQwenBackend('win32', { VULKAN_SDK: 'C:/VulkanSDK' }), 'vulkan');
+assert.equal(chooseQwenBackend('linux', { CUDAToolkit_ROOT: '/opt/cuda' }), 'cuda');
+assert.throws(() => chooseQwenBackend('win32', { OPENCHATCUT_QWEN3_TTS_BACKEND: 'metal' }), /Metal backend/);
+assert.throws(() => chooseQwenBackend('win32', { OPENCHATCUT_QWEN3_TTS_BACKEND: 'vulkan' }), /Vulkan SDK/);
+assert.equal(chooseQwenBackend('win32', { OPENCHATCUT_QWEN3_TTS_BACKEND: 'vulkan', OPENCHATCUT_QWEN3_TTS_SERVER: 'C:/tools/tts-server.exe' }), 'vulkan');
+assert.deepEqual(qwenCmakeOptions('vulkan'), ['-DGGML_VULKAN=ON', '-DGGML_CUDA=OFF', '-DGGML_METAL=OFF', '-DGGML_SYCL=OFF']);
+assert.equal(usageProbeProblem(1, 'Usage: tts-server --model <gguf> --codec <gguf>'), null);
+assert.match(usageProbeProblem(0, 'not a server') ?? '', /expected command usage/);
+console.log('Qwen3 runtime build script verification passed');

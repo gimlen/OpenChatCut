@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 // Desktop packaging configuration, introduced in M2 and expanded to three targets in M4. Output: release/.
 // Run npm run desktop:dist(:mac-x64 / :win). The pipeline is Vite build → esbuild main process
 // → prebuild Remotion bundle → prepare target binaries → electron-builder.
@@ -29,6 +30,9 @@ const ONNX_RUNTIME_TARGETS = [
 ];
 const TARGET_COMPOSITOR = { 'darwin-arm64': 'darwin-arm64', 'darwin-x64': 'darwin-x64', 'win32-x64': 'win32-x64-msvc', 'linux-x64': 'linux-x64-gnu' };
 const target = process.env.CC_EB_TARGET ?? `${process.platform}-${process.arch}`;
+const qwen3RuntimeResources = existsSync('desktop-resources/qwen3-tts')
+  ? [{ from: 'desktop-resources/qwen3-tts', to: 'qwen3-tts' }]
+  : [];
 const keep = TARGET_COMPOSITOR[target] ?? target;
 const nativeInferenceSupported = target.startsWith('darwin-')
   || target.startsWith('win32-') || target.startsWith('linux-');
@@ -119,6 +123,7 @@ export default {
     { from: 'dist', to: 'dist', filter: ['**/*', '!media/uploads/**'] },
     { from: 'desktop-dist/remotion-bundle', to: 'remotion-bundle' },
     { from: 'desktop-dist/chrome-headless-shell', to: 'chrome-headless-shell' },
+    ...qwen3RuntimeResources,
   ],
   npmRebuild: false,
   mac: {

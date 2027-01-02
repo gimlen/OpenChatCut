@@ -110,6 +110,13 @@ const minimalVoice = (provider: MinimalVoiceProvider) => (args: GenerateArgs): S
 });
 
 type GenericVoiceProvider = 'openai' | 'gemini' | 'mistral' | 'cartesia';
+const qwen3LocalVoice = (args: GenerateArgs): SubmitVoiceArgs => ({
+  ...voiceBase(args, 'qwen3-local'),
+  language: str(args.language),
+  seed: num(args.seed),
+  temperature: num(args.temperature),
+});
+
 function genericVoice(args: GenerateArgs, provider: GenericVoiceProvider): SubmitVoiceArgs {
   const shared = {
     ...voiceBase(args, provider),
@@ -137,6 +144,7 @@ const VOICE_STRATEGIES = {
   gemini: (args) => genericVoice(args, 'gemini'),
   mistral: (args) => genericVoice(args, 'mistral'),
   cartesia: (args) => genericVoice(args, 'cartesia'),
+  'qwen3-local': qwen3LocalVoice,
 } satisfies Record<VoiceProvider, (args: GenerateArgs) => SubmitVoiceArgs>;
 
 export function buildSubmitVoiceArgs(args: GenerateArgs): SubmitVoiceArgs {

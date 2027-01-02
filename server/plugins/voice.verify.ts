@@ -143,6 +143,14 @@ const aiOptions: VoiceOptions = {
   inworldBaseUrl: '', inworldApiKey: '', inworldModel: '',
   fishAudioBaseUrl: '', fishAudioApiKey: '', fishAudioModel: '',
   speechifyBaseUrl: '', speechifyApiKey: '', speechifyModel: '',
+  qwen3Local: {
+    baseUrl: 'http://127.0.0.1:8080',
+    apiKey: '',
+    voiceId: 'low_bass_russ',
+    referenceAudioPath: '',
+    language: 'Russian',
+    timeoutSeconds: 300,
+  },
   ai: {
     openaiBaseUrl: 'https://api.openai.test',
     openaiApiKey: 'openai-test-key',

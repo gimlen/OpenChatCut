@@ -30,7 +30,7 @@ function validateEleven(input: VoiceRequest): void {
     throw new Error('optimizeStreamingLatency must be an integer from 0 to 4');
   }
   if (input.pronunciationDictionaryLocators && input.pronunciationDictionaryLocators.length > 3) throw new Error('ElevenLabs supports at most 3 pronunciation dictionaries');
-  reject([input.speedRatio, input.emotion, input.loudnessRatio, input.pitch, input.volume,
+  reject([input.language, input.temperature, input.speedRatio, input.emotion, input.loudnessRatio, input.pitch, input.volume,
     input.sampleRate, input.bitrate, input.audioFormat, input.channel, input.forceCbr, input.languageBoost,
     input.stream, input.excludeAggregatedAudio, input.textNormalization, input.latexRead, input.pronunciations,
     input.timbreWeights, input.voiceModify, input.subtitleEnable, input.subtitleType],
@@ -41,7 +41,7 @@ function validateDoubao(input: VoiceRequest): void {
   range(input.speedRatio, 0.5, 2, 'speedRatio');
   range(input.loudnessRatio, 0.5, 2, 'loudnessRatio');
   range(input.pitch, -12, 12, 'pitch');
-  reject([input.modelId, input.stability, input.speed, input.similarityBoost, input.style, input.useSpeakerBoost, input.languageCode,
+  reject([input.modelId, input.stability, input.speed, input.similarityBoost, input.style, input.useSpeakerBoost, input.language, input.temperature, input.languageCode,
     input.seed, input.outputFormat, input.optimizeStreamingLatency, input.enableLogging, input.applyTextNormalization,
     input.applyLanguageTextNormalization, input.pronunciationDictionaryLocators, input.previousText, input.nextText,
     input.previousRequestIds, input.nextRequestIds, input.volume, input.sampleRate, input.bitrate, input.audioFormat, input.channel,
@@ -80,16 +80,36 @@ function validateMinimax(input: VoiceRequest, text: string): void {
     throw new Error('MiniMax voiceModify supports non-streaming mp3/wav/flac or streaming mp3 only');
   }
   if (input.timbreWeights?.length && input.voiceId?.trim()) throw new Error('MiniMax timbreWeights require an empty voiceId');
-  reject([input.modelId, input.stability, input.similarityBoost, input.style, input.useSpeakerBoost, input.languageCode,
+  reject([input.modelId, input.stability, input.similarityBoost, input.style, input.useSpeakerBoost, input.language, input.temperature, input.languageCode,
     input.seed, input.outputFormat, input.optimizeStreamingLatency, input.enableLogging, input.applyTextNormalization,
     input.applyLanguageTextNormalization, input.pronunciationDictionaryLocators, input.previousText, input.nextText,
     input.previousRequestIds, input.nextRequestIds, input.speedRatio, input.loudnessRatio],
     'MiniMax does not accept ElevenLabs/Doubao-only voice parameters');
 }
 
+function validateQwen3Local(input: VoiceRequest, text: string, defaultLanguage: string): void {
+  if (text.length > 10_000) throw new Error('Qwen3-TTS text must be at most 10000 characters');
+  range(input.temperature, 0, 2, 'temperature');
+  if (input.seed != null && (!Number.isInteger(input.seed) || input.seed < 0 || input.seed > 4_294_967_295)) {
+    throw new Error('seed must be an integer from 0 to 4294967295');
+  }
+  if (input.language != null && typeof input.language !== 'string') throw new Error('language must be a string');
+  const language = (input.language ?? defaultLanguage).trim();
+  if (!language || language.length > 60) throw new Error('language must contain 1–60 characters');
+  reject([input.modelId, input.stability, input.speed, input.similarityBoost, input.style, input.useSpeakerBoost,
+    input.languageCode, input.outputFormat, input.instructions, input.optimizeStreamingLatency, input.enableLogging,
+    input.applyTextNormalization, input.applyLanguageTextNormalization, input.pronunciationDictionaryLocators,
+    input.previousText, input.nextText, input.previousRequestIds, input.nextRequestIds, input.speedRatio,
+    input.emotion, input.loudnessRatio, input.pitch, input.volume, input.sampleRate, input.bitrate,
+    input.audioFormat, input.channel, input.forceCbr, input.stream, input.excludeAggregatedAudio,
+    input.languageBoost, input.textNormalization, input.latexRead, input.pronunciations, input.timbreWeights,
+    input.voiceModify, input.subtitleEnable, input.subtitleType],
+  'Qwen3-TTS accepts only text, voiceId, language, seed, and temperature');
+}
+
 /** Inworld / Fish Audio / Speechify only take text, voiceId, and an optional modelId override. */
 function validateMinimalProvider(input: VoiceRequest, label: string): void {
-  reject([input.stability, input.speed, input.similarityBoost, input.style, input.useSpeakerBoost, input.languageCode,
+  reject([input.stability, input.speed, input.similarityBoost, input.style, input.useSpeakerBoost, input.language, input.temperature, input.languageCode,
     input.seed, input.outputFormat, input.optimizeStreamingLatency, input.enableLogging, input.applyTextNormalization,
     input.applyLanguageTextNormalization, input.pronunciationDictionaryLocators, input.previousText, input.nextText,
     input.previousRequestIds, input.nextRequestIds, input.speedRatio, input.emotion, input.loudnessRatio,
@@ -108,6 +128,8 @@ function validateAiProvider(input: VoiceRequest, provider: 'openai' | 'gemini' |
     throw new Error(`${provider} does not support speed`);
   }
   range(input.speed, provider === 'cartesia' ? 0.6 : 0.25, provider === 'cartesia' ? 1.5 : 4, 'speed');
+  if (input.language != null) throw new Error(`${provider} does not support language`);
+  if (input.temperature != null) throw new Error(`${provider} does not support temperature`);
   if (input.languageCode != null && provider !== 'cartesia') throw new Error(`${provider} does not support languageCode`);
   if (input.languageCode != null && !/^(?:auto|[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)$/.test(input.languageCode)) {
     throw new Error('languageCode must be an ISO language code or auto');
@@ -125,15 +147,17 @@ function validateAiProvider(input: VoiceRequest, provider: 'openai' | 'gemini' |
   `${provider} only accepts text, voiceId, modelId, speed, languageCode, outputFormat, and instructions`);
 }
 
-export function validateVoiceRequest(input: VoiceRequest): ValidVoiceRequest {
+export function validateVoiceRequest(input: VoiceRequest, defaults: { qwen3VoiceId?: string; qwen3Language?: string } = {}): ValidVoiceRequest {
   const provider = input.provider;
   if (provider !== 'elevenlabs' && provider !== 'doubao' && provider !== 'minimax'
-    && provider !== 'inworld' && provider !== 'fishaudio' && provider !== 'speechify' && !isAiProvider(provider)) {
+    && provider !== 'inworld' && provider !== 'fishaudio' && provider !== 'speechify'
+    && provider !== 'qwen3-local' && !isAiProvider(provider)) {
     throw new Error('unsupported voice provider');
   }
   const text = String(input.text ?? '').trim();
   const requestedVoiceId = String(input.voiceId ?? '').trim();
-  const voiceId = requestedVoiceId || (provider === 'minimax' && !input.timbreWeights?.length ? 'female-yujie' : '');
+  const voiceId = requestedVoiceId || (provider === 'minimax' && !input.timbreWeights?.length ? 'female-yujie'
+    : provider === 'qwen3-local' ? String(defaults.qwen3VoiceId ?? '').trim() : '');
   if (!text) throw new Error('text is required');
   if (!voiceId && !(provider === 'minimax' && input.timbreWeights?.length) && provider !== 'doubao') {
     throw new Error('voiceId is required');
@@ -142,6 +166,7 @@ export function validateVoiceRequest(input: VoiceRequest): ValidVoiceRequest {
   else if (provider === 'doubao') validateDoubao(input);
   else if (provider === 'minimax') validateMinimax(input, text);
   else if (isAiProvider(provider)) validateAiProvider(input, provider);
+  else if (provider === 'qwen3-local') validateQwen3Local(input, text, defaults.qwen3Language ?? 'Russian');
   else {
     if (provider === 'inworld' && text.length > 2_000) throw new Error('Inworld TTS text must be at most 2000 characters');
     validateMinimalProvider(input, provider === 'inworld' ? 'Inworld' : provider === 'fishaudio' ? 'Fish Audio' : 'Speechify');
@@ -149,6 +174,10 @@ export function validateVoiceRequest(input: VoiceRequest): ValidVoiceRequest {
   if (isAiProvider(provider)) {
     return { ...input, provider, text, voiceId, outputFormat: input.outputFormat ?? (provider === 'gemini' ? 'wav' : 'mp3'),
       sampleRate: 24_000, audioFormat: 'mp3', channel: 1 };
+  }
+  if (provider === 'qwen3-local') {
+    return { ...input, provider, text, voiceId, language: String(input.language ?? defaults.qwen3Language ?? 'Russian').trim(),
+      outputFormat: 'wav', sampleRate: 24_000, audioFormat: 'wav', channel: 1 };
   }
   return { ...input, provider, text, voiceId, outputFormat: input.outputFormat ?? 'mp3_44100_128',
     sampleRate: input.sampleRate ?? 32_000,

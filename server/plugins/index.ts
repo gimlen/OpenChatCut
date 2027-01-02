@@ -33,6 +33,9 @@ import { normalizeMediaPlugin } from "./normalize-media.ts";
 import { probeMediaPlugin } from "./probe-media.ts";
 import { imageGenerationPlugin } from "./image.ts";
 import { voiceGenerationPlugin } from "./voice.ts";
+import { qwen3VoiceReferencePlugin } from "./qwen3-voice-reference.ts";
+import { qwen3ModelsPlugin } from "./qwen3-models.ts";
+import { qwen3RuntimePlugin, Qwen3RuntimeManager } from "./qwen3-runtime.ts";
 import { aiVoiceOptions, transcriptionOptions } from "./media-provider-config.ts";
 import { soundGenerationPlugin } from "./sound.ts";
 import { musicGenerationPlugin } from "./music.ts";
@@ -64,6 +67,7 @@ import { systemFontsPlugin } from './system-fonts.ts';
 
 export function serverPlugins(options: { projectStoreHttp?: boolean; confirmSkillExecution?: ConfirmSkillExecution } = {}): Plugin[] {
   installSystemProxy();
+  const qwen3Runtime = new Qwen3RuntimeManager();
   return [
     requestShapeGatePlugin(),
     systemFontsPlugin(),
@@ -89,6 +93,9 @@ export function serverPlugins(options: { projectStoreHttp?: boolean; confirmSkil
     copilotAgentPlugin(),
     claudeCodeAgentPlugin(),
     settingsPlugin(),
+    qwen3RuntimePlugin(qwen3Runtime),
+    qwen3ModelsPlugin(),
+    qwen3VoiceReferencePlugin(),
     exportStagePlugin(),
     exportPlugin(),
     exportDestinationPlugin(),
@@ -237,8 +244,19 @@ export function serverPlugins(options: { projectStoreHttp?: boolean; confirmSkil
       get speechifyModel() {
         return getKey("SPEECHIFY_TTS_MODEL") || "simba-multilingual";
       },
+      qwen3Local: {
+        get baseUrl() { return getKey("QWEN3_TTS_BASE_URL") || "http://127.0.0.1:8080"; },
+        get apiKey() { return getKey("QWEN3_TTS_API_KEY"); },
+        get voiceId() { return getKey("QWEN3_TTS_VOICE_ID") || "local_voice"; },
+        get referenceAudioPath() { return getKey("QWEN3_TTS_REFERENCE_AUDIO") === "managed:qwen3/reference.wav" ? "managed:qwen3/reference.wav" : ""; },
+        get language() { return getKey("QWEN3_TTS_LANGUAGE") || "Russian"; },
+        get timeoutSeconds() {
+          const value = Number(getKey("QWEN3_TTS_TIMEOUT_SECONDS") || 300);
+          return Number.isFinite(value) && value >= 1 && value <= 3600 ? value : 300;
+        },
+      },
       ai: aiVoiceOptions(),
-    }),
+    }, qwen3Runtime),
     soundGenerationPlugin({
       get baseUrl() {
         return getKey("ELEVENLABS_BASE_URL") || "https://api.elevenlabs.io";

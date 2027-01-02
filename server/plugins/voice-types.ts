@@ -2,7 +2,7 @@ import type { MinimaxLanguageBoost } from '../../shared/media-provider-params.ts
 
 export type VoiceProvider =
   | 'elevenlabs' | 'doubao' | 'minimax' | 'inworld' | 'fishaudio' | 'speechify'
-  | 'openai' | 'gemini' | 'mistral' | 'cartesia';
+  | 'openai' | 'gemini' | 'mistral' | 'cartesia' | 'qwen3-local';
 export type MinimaxVoiceFormat = 'mp3' | 'pcm' | 'flac' | 'wav' | 'pcmu_raw' | 'pcmu_wav' | 'opus';
 export type VoiceEffect = 'spacious_echo' | 'auditorium_echo' | 'lofi_telephone' | 'robotic';
 
@@ -20,7 +20,16 @@ export interface AiVoiceOptions {
   cartesiaModel: string;
 }
 
+export interface Qwen3LocalOptions {
+  baseUrl: string;
+  apiKey: string;
+  voiceId: string;
+  referenceAudioPath: string;
+  language: string;
+  timeoutSeconds: number;
+}
 export interface VoiceOptions {
+  qwen3Local: Qwen3LocalOptions;
   elevenBaseUrl: string;
   elevenApiKey: string;
   elevenModel: string;
@@ -55,6 +64,8 @@ export interface VoiceRequest {
   style?: number;
   useSpeakerBoost?: boolean;
   languageCode?: string;
+  language?: string;
+  temperature?: number;
   seed?: number;
   outputFormat?: string;
   instructions?: string;
